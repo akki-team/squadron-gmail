@@ -1,0 +1,125 @@
+{
+  "id": "gmail",
+  "version": "0.1.0",
+  "api": 1,
+  "squadron": ">=0.74.0",
+  "name": { "en": "Gmail", "fr": "Gmail" },
+  "description": {
+    "en": "Your mailbox next to your agents: read and answer your mails, count the unread in the Overview, and hand a thread to an agent",
+    "fr": "Votre boîte mail à côté de vos agents : lire et répondre à vos mails, compter les non-lus dans l'Overview, et confier un fil à un agent"
+  },
+  "category": "tools",
+  "logo": "logo.svg",
+  "wasm": "target/wasm32-wasip2/release/gmail.wasm",
+  "permissions": {
+    "network": ["accounts.google.com", "oauth2.googleapis.com", "gmail.googleapis.com", "people.googleapis.com", "lh3.googleusercontent.com"],
+    "agents": ["read", "activity", "show"]
+  },
+  "contributes": {
+    "items": [
+      {
+        "slot": "header.pages",
+        "id": "mail",
+        "label": { "en": "Gmail", "fr": "Gmail" },
+        "hint": { "en": "Read, answer, hand to agents", "fr": "Lire, répondre, confier aux agents" },
+        "icon": "logo",
+        "action": { "panel.open": "mail" }
+      }
+    ],
+    "panels": [{ "id": "mail", "title": { "en": "Gmail", "fr": "Gmail" }, "page": "panel/index.html" }],
+    "accounts": {
+      "label": { "en": "Google accounts", "fr": "Comptes Google" },
+      "check": true,
+      "fields": [
+        {
+          "id": "email",
+          "label": { "en": "Gmail address", "fr": "Adresse Gmail" },
+          "hint": { "en": "The address you sign in with", "fr": "L'adresse avec laquelle vous vous connectez" }
+        },
+        {
+          "id": "client-id",
+          "group": { "en": "Google OAuth client", "fr": "Client OAuth Google" },
+          "label": { "en": "Client ID", "fr": "ID client" },
+          "hint": { "en": "Ends with .apps.googleusercontent.com", "fr": "Finit par .apps.googleusercontent.com" }
+        },
+        {
+          "id": "client-secret",
+          "group": { "en": "Google OAuth client", "fr": "Client OAuth Google" },
+          "label": { "en": "Client secret", "fr": "Secret client" },
+          "kind": "secret",
+          "hint": {
+            "en": "No client yet? The Gmail page walks you through it, in about 10 minutes.",
+            "fr": "Pas encore de client ? La page Gmail vous guide, en 10 minutes environ."
+          }
+        },
+        { "id": "code", "label": { "en": "Sign-in", "fr": "Connexion" }, "kind": "captured" },
+        {
+          "id": "refresh-token",
+          "label": { "en": "Google access", "fr": "Accès Google" },
+          "kind": "captured"
+        },
+        { "id": "access-token", "label": { "en": "Session", "fr": "Session" }, "kind": "captured" }
+      ]
+    },
+    "settings": {
+      "options": [
+        {
+          "id": "overview",
+          "label": { "en": "Count in the Overview", "fr": "Compter dans l'Overview" },
+          "hint": {
+            "en": "Unread mail in Inbox waits for you: a row at the top of the Overview and a copper count. Off: a plain count on the Extensions button only.",
+            "fr": "Les mails non lus de la boîte de réception vous attendent : une ligne en haut de l'Overview et un compteur cuivré. Désactivé : un simple compteur sur le bouton Extensions."
+          },
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "notify",
+          "label": { "en": "Notify on new mail", "fr": "Notifier les nouveaux mails" },
+          "hint": {
+            "en": "A system notification for each new mail in Inbox, grouped beyond 3.",
+            "fr": "Une notification système par nouveau mail dans la boîte de réception, regroupées au-delà de 3."
+          },
+          "kind": "toggle",
+          "default": true
+        }
+      ]
+    },
+    "tools": [
+      {
+        "name": "linked",
+        "description": "Lists the Gmail threads the user linked to you, with their thread id. Call it when the user mentions a linked mail, then read one with gmail_read."
+      },
+      {
+        "name": "search",
+        "description": "Searches the user's Gmail with Gmail's search syntax (from:, to:, subject:, has:attachment, newer_than:7d, label:…) and lists up to 20 threads per account, newest first, with their thread id.",
+        "input": {
+          "type": "object",
+          "properties": { "query": { "type": "string", "description": "A Gmail search, like from:marie has:attachment newer_than:30d." } },
+          "required": ["query"]
+        }
+      },
+      {
+        "name": "read",
+        "description": "Reads a Gmail thread: every mail with its sender, To, Cc, date, the mail it answers, its text without the quoted history, and the id of each attachment.",
+        "input": {
+          "type": "object",
+          "properties": { "thread": { "type": "string", "description": "The thread id, as gmail_search or gmail_linked give it." } },
+          "required": ["thread"]
+        }
+      },
+      {
+        "name": "attachment",
+        "description": "Reads an attachment of a Gmail mail. Text files (txt, csv, json, md, html, xml, ics) come back as text. The ids are in the Attachments of gmail_read.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "message": { "type": "string", "description": "The id of the mail, as gmail_read gives it." },
+            "id": { "type": "string", "description": "The attachment id, as gmail_read gives it." }
+          },
+          "required": ["message", "id"]
+        }
+      }
+    ]
+  }
+}
