@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 · 2026-12-02
+
+- Deleting a thread no longer fails with “Gmail answered 411.”
+
 ## 0.1.0 · 2026-12-02
 
 - The Gmail page in the Extensions menu: labels, mails, search, threads drawn as a discussion, attachments, reply and reply all

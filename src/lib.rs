@@ -399,7 +399,7 @@ fn thread_do(m: &Value) -> Result<(), String> {
         "unstar" => modify(&[], &["STARRED"]),
         "archive" => modify(&[], &["INBOX"]),
         "trash" => {
-            google::call(&account, "POST", &format!("/threads/{thread}/trash"), None).map(|_| ())
+            google::call(&account, "POST", &format!("/threads/{thread}/trash"), Some(json!({}))).map(|_| ())
         }
         "move" => {
             let ids: BTreeMap<String, String> = state(&format!("labels:{account}"));

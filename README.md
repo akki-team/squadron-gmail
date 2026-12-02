@@ -7,7 +7,7 @@ A [Squadron](https://github.com/akki-team/squadron) extension that puts your Gma
 Each company uses its own Google OAuth client, made once in its Google Cloud; everyone then adds their account with the client's ID and secret.
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), Get started with Audience **Internal** (a personal Gmail address has no organization: **External**, then Audience › **Publish app**). In Data Access, add the scopes `https://www.googleapis.com/auth/gmail.modify`, `https://www.googleapis.com/auth/directory.readonly` and `https://www.googleapis.com/auth/userinfo.profile`.
-2. Turn on the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and the [People API](https://console.cloud.google.com/apis/library/people.googleapis.com), then Clients › Create client › **Desktop app**, and keep its ID and secret.
+2. Turn on the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and the [People API](https://console.cloud.google.com/apis/library/people.googleapis.com), then Clients › Create client › **Desktop app**, and keep its ID and secret. Reusing a client from another project? Its Google Cloud project may not have the Gmail API on yet.
 3. Settings › Extensions › Gmail › **Add an account**: your address, the client ID and the client secret. **Test the connection** checks that Google knows the client.
 4. Save: Google opens in your browser, then Allow.
 
