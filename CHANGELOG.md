@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 · 2026-12-03
+
+- The account switcher no longer disappears when the account has many labels
+
 ## 0.1.4 · 2026-12-03
 
 - The reply box grows with its text

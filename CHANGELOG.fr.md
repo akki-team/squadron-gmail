@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.1.5 · 2026-12-03
+
+- Le sélecteur de compte ne disparaît plus quand le compte a beaucoup de libellés
+
 ## 0.1.4 · 2026-12-03
 
 - Le champ de réponse s'agrandit avec son texte
