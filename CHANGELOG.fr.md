@@ -1,10 +1,13 @@
 # Journal des modifications
 
+## 0.1.3 · 2026-12-03
+
+- Chaque compte est une boîte à part : plus de Tous les comptes fusionné, les libellés sont ceux du compte, et le sélecteur de compte montre les non-lus des autres
+
 ## 0.1.2 · 2026-12-03
 
 - `gmail_attachment` donne aux agents les images et les PDF, joints à son résultat, et enregistre les autres fichiers à un chemin qu'ils peuvent lire
 - Les couleurs des projets dans le menu Lancer un agent
-- Chaque compte est une boîte à part : plus de Tous les comptes fusionné, les libellés sont ceux du compte, et le sélecteur de compte montre les non-lus des autres
 
 ## 0.1.1 · 2026-12-02
 

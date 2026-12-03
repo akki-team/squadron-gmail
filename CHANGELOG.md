@@ -1,10 +1,13 @@
 # Changelog
 
+## 0.1.3 · 2026-12-03
+
+- Each account is its own mailbox: no more merged All accounts, the labels are those of the account, and the account switcher shows the unread mails of the others
+
 ## 0.1.2 · 2026-12-03
 
 - `gmail_attachment` gives agents images and PDFs, attached to its result, and saves other files to a path they can read
 - Project colors in the Launch an agent menu
-- Each account is its own mailbox: no more merged All accounts, the labels are those of the account, and the account switcher shows the unread mails of the others
 
 ## 0.1.1 · 2026-12-02
 
