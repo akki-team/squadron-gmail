@@ -24,7 +24,7 @@ Agents get four tools:
 - `gmail_linked`: the threads you linked to the agent;
 - `gmail_search`: threads matching a Gmail search (`from:`, `has:attachment`, `newer_than:7d`…);
 - `gmail_read`: a thread, each mail with its sender, To, Cc, the mail it answers, its text and its attachments;
-- `gmail_attachment`: the content of a text attachment.
+- `gmail_attachment`: an attachment: text as text, images and PDFs attached to the result, other files saved to a path.
 
 Agents cannot send mail: replies only leave from the page.
 

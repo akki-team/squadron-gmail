@@ -1,6 +1,6 @@
 {
   "id": "gmail",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "api": 1,
   "squadron": ">=0.74.0",
   "name": { "en": "Gmail", "fr": "Gmail" },
@@ -111,12 +111,13 @@
       },
       {
         "name": "attachment",
-        "description": "Reads an attachment of a Gmail mail. Text files (txt, csv, json, md, html, xml, ics) come back as text. The ids are in the Attachments of gmail_read.",
+        "description": "Reads an attachment of a Gmail mail. Text files (txt, csv, json, md, html, xml, ics) come back as text; images and PDFs come attached to the result; other files are saved and their path given. The ids and names are in the Attachments of gmail_read.",
         "input": {
           "type": "object",
           "properties": {
             "message": { "type": "string", "description": "The id of the mail, as gmail_read gives it." },
-            "id": { "type": "string", "description": "The attachment id, as gmail_read gives it." }
+            "id": { "type": "string", "description": "The attachment id, as gmail_read gives it." },
+            "name": { "type": "string", "description": "The attachment's file name, as gmail_read gives it." }
           },
           "required": ["message", "id"]
         }

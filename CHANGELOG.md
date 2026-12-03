@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 · 2026-12-03
+
+- `gmail_attachment` gives agents images and PDFs, attached to its result, and saves other files to a path they can read
+- Project colors in the Launch an agent menu
+
 ## 0.1.1 · 2026-12-02
 
 - Deleting a thread no longer fails with “Gmail answered 411.”

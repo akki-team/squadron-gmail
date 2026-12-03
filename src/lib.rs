@@ -1046,7 +1046,14 @@ fn tool(name: &str, input: &Value, agent: Option<Agent>) -> Result<String, Strin
                         let bytes = mail::decode(&mail::text(&body["data"]));
                         let head = &bytes[..bytes.len().min(4096)];
                         if head.contains(&0) || std::str::from_utf8(&bytes).is_err() {
-                            return Err("This attachment is a binary file (an image, a PDF, an office document): gmail_attachment only reads text files for now.".into());
+                            let name = Some(mail::text(&input["name"])).filter(|n| !n.is_empty()).unwrap_or_else(|| id.chars().take(24).collect());
+                            let path = host::save_file(&format!("attachments/{}/{}", plain(&message), plain(&name)), &bytes)?;
+                            let shown = host::tool_file(&path).is_ok();
+                            return Ok(if shown {
+                                format!("{name}, attached below. Also saved to {path}")
+                            } else {
+                                format!("{name} is a binary file, saved to {path}: read it from there.")
+                            });
                         }
                         return Ok(mail::cut(&String::from_utf8_lossy(&bytes), 30_000));
                     }
