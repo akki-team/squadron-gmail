@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 · 2026-12-03
+
+- Forward a mail with its attachments, and add a message above it
+- Select several mails (checkbox, Ctrl+click, Shift+click) to mark them read, star, archive, move or delete them at once, from the bar or the right-click menu
+- Sort labels like Gmail: _Test first, accents and case ignored, sub-labels under their parent
+- Keep drafts, signatures, column widths and folded labels across restarts
+
 ## 0.1.6 · 2026-12-03
 
 - Write a new mail from the New mail button

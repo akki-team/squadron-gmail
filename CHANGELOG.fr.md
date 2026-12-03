@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.1.7 · 2026-12-03
+
+- Transférer un mail avec ses pièces jointes, et ajouter un message au-dessus
+- Sélectionner plusieurs mails (case à cocher, Ctrl+clic, Maj+clic) pour les marquer lus, suivis, les archiver, déplacer ou supprimer d'un coup, depuis la barre ou le clic droit
+- Trier les libellés comme Gmail : _Test en premier, sans tenir compte des accents ni de la casse, sous-libellés sous leur parent
+- Garder les brouillons, signatures, largeurs de colonnes et libellés repliés d'un redémarrage à l'autre
+
 ## 0.1.6 · 2026-12-03
 
 - Écrire un nouveau mail depuis le bouton Nouveau message
