@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 · 2026-12-03
+
+- Resize the reply editor by dragging the line above it; the height is kept
+
 ## 0.1.10 · 2026-12-03
 
 - Show the right account's mails when you switch account while a list is loading
