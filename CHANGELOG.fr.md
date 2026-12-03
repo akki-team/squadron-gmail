@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.1.8 · 2026-12-03
+
+- Marquer d'un Brouillon rouge les fils qui ont une réponse ou un transfert non envoyé
+- Proposer les destinataires pendant la saisie dans À, Cc et Transférer, avec leur photo : les personnes à qui vous écrivez le plus d'abord, puis votre domaine Google
+
 ## 0.1.7 · 2026-12-03
 
 - Transférer un mail avec ses pièces jointes, et ajouter un message au-dessus

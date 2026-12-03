@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 · 2026-12-03
+
+- Mark the threads with an unsent reply or forward with a red Draft
+- Suggest recipients as you type in To, Cc and Forward, with their photo: the people you write to most first, then your Google domain
+
 ## 0.1.7 · 2026-12-03
 
 - Forward a mail with its attachments, and add a message above it
