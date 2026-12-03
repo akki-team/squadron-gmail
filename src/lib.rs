@@ -897,7 +897,6 @@ fn panel(m: Value) {
                 *v.borrow_mut() = m["save"].clone();
                 let mut list = m["save"].clone();
                 list["thread"] = Value::Null;
-                list["sel"] = Value::Null;
                 save("list", &list);
                 json!({})
             }

@@ -246,6 +246,8 @@ const S = {
   labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', draft: '',
   photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false
 }
+const drafts = () => { try { return JSON.parse(localStorage.getItem('drafts')) || {} } catch { return {} } }
+const saveDraft = (k, text) => { try { const d = drafts(); if (text.trim()) d[k] = text; else delete d[k]; localStorage.setItem('drafts', JSON.stringify(d)) } catch {} }
 const live = () => S.accounts.filter((a) => a.status === 'ok')
 
 squadron.on((msg) => {
@@ -281,6 +283,7 @@ function refresh(quiet) {
   ask('labels').then((d) => { S.labels = d.labels; S.unread = d.unread; render() }).catch(() => {})
   const th = S.restored && S.thread
   if (th) ask('thread', { account: th.account, thread: th.id }).then((d) => { if (S.thread && S.thread.id === d.id) { S.thread = d; render() } }).catch(() => {})
+  else if (S.restored && S.sel) { const t = S.threads.find((x) => key(x) === S.sel); if (t) open(t) }
   loadList(false, quiet)
   S.restored = false
 }
@@ -382,7 +385,7 @@ function open(t) {
   S.thread = null
   S.menu = null
   S.note = ''
-  S.draft = ''
+  S.draft = drafts()[k] || ''
   S.quotes = {}
   S.toAll = false
   if (CLEAN.size > 300) { CLEAN.clear(); PAPER.clear() }
@@ -1140,7 +1143,9 @@ function wire(app) {
   app.querySelectorAll('[data-sug]').forEach((el) => el.onmousedown = (e) => { e.preventDefault(); pick(suggestions()[+el.dataset.sug]) })
   const draft = app.querySelector('[data-draft]')
   if (draft) {
-    draft.oninput = () => { S.draft = draft.value }
+    const grow = () => { draft.style.height = 'auto'; draft.style.height = draft.scrollHeight + 'px' }
+    grow()
+    draft.oninput = () => { S.draft = draft.value; saveDraft(S.sel, draft.value); grow() }
     draft.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendReply() }
   }
   app.querySelectorAll('[data-act]').forEach((b) => b.onclick = (e) => {
@@ -1184,6 +1189,7 @@ function sendReply() {
     .then(() => {
       S.sending = false
       S.draft = ''
+      saveDraft(key(th), '')
       S.note = T.sent(th.email)
       S.noteErr = false
       return ask('thread', { account: th.account, thread: th.id }).then((d) => {
@@ -1381,7 +1387,7 @@ S.ready = true
 render()
 ask('view').then((v) => {
   if (!v || !v.threads) return
-  Object.assign(S, v, { scroll: v.scroll, restored: true })
+  Object.assign(S, v, { scroll: v.scroll, restored: true, draft: drafts()[v.sel] || '' })
 }).catch(() => {}).finally(() => squadron.send({ type: 'ready' }))
 ask('guide').then((g) => {
   if (!g || !g.start) return
