@@ -292,12 +292,22 @@ function ask(type, payload = {}, wait = 170000) {
 
 const S = {
   accounts: [], acc: '', box: 'inbox', label: '', q: '', threads: [], more: {}, errors: [], loading: false,
-  labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', fwdTo: '', picked: new Set(), anchor: null,
+  labels: {}, lsub: new Set(), unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', fwdTo: '', picked: new Set(), anchor: null,
   photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false,
   compose: null, sigEdit: false, linkAt: null, gsig: {}, w: {}, lclosed: false
 }
 const UI = {}
 const SAVING = new Map()
+function labelTree(labels) {
+  const at = new Map()
+  return labels.map((l) => {
+    const up = labels.filter((p) => l.name.startsWith(p.name + '/')).reduce((a, p) => !a || p.name.length > a.name.length ? p : a, null)
+    const u = up && at.get(up.name)
+    const node = { ...l, short: up ? l.name.slice(up.name.length + 1) : l.name, depth: u ? u.depth + 1 : 0, hidden: !!u && (u.hidden || S.lsub.has(up.name)), kids: labels.some((c) => c.name.startsWith(l.name + '/')) }
+    at.set(l.name, node)
+    return node
+  })
+}
 function stored(k) { return UI[k] ?? null }
 function flush(k) {
   clearTimeout(SAVING.get(k))
@@ -1082,7 +1092,7 @@ function navView() {
   const others = total(accounts.filter((a) => a.id !== S.acc).map((a) => a.id))
   const labels = S.labels[S.acc] || []
   const wd = (k) => S.w[k] ? ` style="width:${S.w[k]}px"` : ''
-  const lbl = labels.length ? `<div class="lh ${S.lclosed ? 'closed' : ''}" data-act="lfold">${IC.down}${T.labels}</div>${S.lclosed ? '' : labels.map((l) => `<div class="l ${!S.q && S.box === 'label' && S.label === l.name ? 'on' : ''}" data-label="${esc(l.name)}"><span class="dot" style="background:${l.color || tint(l.name)}"></span><span class="name">${esc(l.name)}</span></div>`).join('')}`
+  const lbl = labels.length ? `<div class="lh ${S.lclosed ? 'closed' : ''}" data-act="lfold">${IC.down}${T.labels}</div>${S.lclosed ? '' : labelTree(labels).filter((l) => !l.hidden).map((l) => `<div class="l ${!S.q && S.box === 'label' && S.label === l.name ? 'on' : ''}" data-label="${esc(l.name)}" style="padding-left:${10 + l.depth * 16}px"><span class="dot" style="background:${l.color || tint(l.name)}"></span><span class="name" title="${esc(l.name)}">${esc(l.short)}</span>${l.kids ? `<i class="sub ${S.lsub.has(l.name) ? 'closed' : ''}" data-sub="${esc(l.name)}">${IC.down}</i>` : ''}</div>`).join('')}`
     : S.labelsDone ? '' : `<div class="lh">${T.labels}</div>${[70, 55, 80, 60].map((w) => `<div class="l"><i class="bar" style="width:${w}%"></i></div>`).join('')}`
   return `<div class="nav"${wd('nav')}><span class="acct" data-act="accmenu"><span>${esc(cur ? cur.email : '')}</span>${others ? `<b class="oth" title="${T.othersUnread}">+${others}</b>` : ''}${IC.down}</span>
     ${S.accMenu ? `<div class="menu">${accounts.map((a) => `<div class="o ${S.acc === a.id ? 'on' : ''}" data-acc="${a.id}">${esc(a.email)}<span class="n">${S.unread[a.id] || ''}</span></div>`).join('')}<hr><div class="o" data-act="add">${T.addAccount}</div></div>` : ''}
@@ -1421,6 +1431,7 @@ function wire(app) {
   app.querySelectorAll('[data-copy]').forEach((el) => el.onclick = (e) => { e.stopPropagation(); copy(el.dataset.copy).then(() => { el.textContent = L('Copied', 'Copié') }) })
   app.querySelectorAll('[data-box]').forEach((b) => b.onclick = () => { S.box = b.dataset.box; S.label = ''; S.q = ''; loadList() })
   app.querySelectorAll('[data-label]').forEach((b) => b.onclick = () => { S.box = 'label'; S.label = b.dataset.label; S.q = ''; loadList() })
+  app.querySelectorAll('[data-sub]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const n = b.dataset.sub; S.lsub.has(n) ? S.lsub.delete(n) : S.lsub.add(n); store('labelsFolded', S.lsub.size ? [...S.lsub] : null); render() })
   app.querySelectorAll('[data-acc]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.accMenu = false; S.acc = o.dataset.acc; loadList() })
   app.querySelectorAll('[data-signin]').forEach((b) => b.onclick = () => ask('signin', { account: b.dataset.signin }).catch((e) => note(e.message, true)))
   app.querySelectorAll('[data-settings]').forEach((b) => b.onclick = () => ask('settings', { account: b.dataset.settings }).catch(() => {}))
@@ -1798,6 +1809,7 @@ function keep() {
 ask('ui').then((u) => Object.assign(UI, u)).catch(() => {}).finally(() => {
   S.w = stored('cols') || {}
   S.lclosed = !!stored('labelsClosed')
+  S.lsub = new Set(stored('labelsFolded') || [])
   if (stored('compose') || drafts().new) S.compose = stored('compose') || { to: '', cc: '', subject: '' }
   S.ready = true
   render()
