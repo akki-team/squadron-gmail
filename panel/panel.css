@@ -18,7 +18,8 @@ button:disabled { opacity: .5; cursor: default; }
 .cols { flex: 1; min-height: 0; display: flex; }
 .nav { position: relative; flex: none; width: 200px; padding: 10px 8px; border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; }
 .acct { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 32px; margin: 0 0 8px; padding: 0 10px; border-radius: 4px; background: var(--surface-1); color: var(--text-muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; overflow: hidden; }
-.acct span { overflow: hidden; text-overflow: ellipsis; }
+.acct span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.acct .oth { flex: none; height: 16px; padding: 0 5px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); font: 600 10.5px/16px var(--mono); }
 .acct:hover { background: var(--surface-2); color: var(--text); }
 .menu { position: absolute; z-index: 6; padding: 6px; border-radius: 6px; background: var(--surface-2); box-shadow: 0 14px 36px rgba(0,0,0,.5), inset 0 0 0 1px var(--border); }
 .nav .menu { top: 46px; left: 8px; width: 240px; }
@@ -70,7 +71,6 @@ button:disabled { opacity: .5; cursor: default; }
 .row.unread::before { content: ''; position: absolute; left: 9px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .row .imp { flex: none; display: inline-flex; color: var(--accent); }
 .row .imp svg { width: 11px; height: 9px; fill: currentColor; }
-.row .acc { flex: none; color: var(--text-dim); font-size: 11px; font-weight: 400; }
 .more-row { display: flex; justify-content: center; padding: 8px; }
 
 .read { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
