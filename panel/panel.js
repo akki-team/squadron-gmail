@@ -627,7 +627,7 @@ function threadView() {
       ${S.menu ? menuView() : ''}</div>
     <div class="disc ${S.fresh ? 'in' : ''}">${disc}</div>
     ${S.note ? `<p class="note ${S.noteErr ? 'err' : ''}">${esc(S.note)}</p>` : ''}
-    ${composeView(me, nameOf)}`
+    <div class="rz rzh" data-rz="ed"></div>${composeView(me, nameOf)}`
 }
 
 function size(bytes) {
@@ -652,12 +652,13 @@ function composeView(me, nameOf) {
   const sending = new Set([...to, ...cc].map((a) => a.email.toLowerCase()))
   const missing = [...everyone].filter((e) => e !== me && !got.has(e) && !sending.has(e)).map(nameOf)
   const mine = t.from.email.toLowerCase() === me
+  const edh = S.w.ed ? ` style="--edh:${S.w.ed}px"` : ''
   const modes = `<span class="rtg">${[['reply', T.reply], ['all', T.replyAll], ['fwd', T.forward]].map(([m, l]) => `<button class="${S.mode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('')}</span>`
   if (S.mode === 'fwd') {
-    return `<div class="compose"><div class="to">${modes}${T.to} <span class="acw"><input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off">${acHtml('fto')}</span> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
+    return `<div class="compose"${edh}><div class="to">${modes}${T.to} <span class="acw"><input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off">${acHtml('fto')}</span> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
     ${editorBox(key(S.thread) + ':fwd', 'reply', S.thread.account, T.writeFwd, `<button class="primary" data-act="send" ${S.sending || !S.fwdTo.trim() ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}</div>`
   }
-  return `<div class="compose"><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
+  return `<div class="compose"${edh}><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
     ${editorBox(key(S.thread), 'reply', S.thread.account, T.write, `<button class="primary" data-act="send" ${S.sending || !to.length ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}
     ${missing.length ? `<p class="warn">${T.missing(`<b>${esc(plural(missing))}</b>`, missing.length)}</p>` : ''}</div>`
 }
@@ -1519,14 +1520,21 @@ function wire(app) {
   if (nsub) nsub.oninput = () => { S.compose.subject = nsub.value; store('compose', S.compose) }
   app.querySelectorAll('[data-rz]').forEach((h) => h.onpointerdown = (e) => {
     e.preventDefault()
-    const col = h.previousElementSibling
     const k = h.dataset.rz
-    const x0 = e.clientX
-    const w0 = col.offsetWidth
-    const [min, max] = k === 'nav' ? [150, 400] : [240, 760]
     h.setPointerCapture(e.pointerId)
     h.classList.add('on')
-    h.onpointermove = (ev) => { S.w[k] = Math.max(min, Math.min(max, w0 + ev.clientX - x0)); col.style.width = S.w[k] + 'px' }
+    if (k === 'ed') {
+      const box = h.nextElementSibling
+      const y0 = e.clientY
+      const h0 = parseFloat(getComputedStyle(box.querySelector('.cb > .ed')).height)
+      h.onpointermove = (ev) => { S.w.ed = Math.round(Math.max(40, Math.min(innerHeight * 0.75, h0 + y0 - ev.clientY))); box.style.setProperty('--edh', S.w.ed + 'px') }
+    } else {
+      const col = h.previousElementSibling
+      const x0 = e.clientX
+      const w0 = col.offsetWidth
+      const [min, max] = k === 'nav' ? [150, 400] : [240, 760]
+      h.onpointermove = (ev) => { S.w[k] = Math.max(min, Math.min(max, w0 + ev.clientX - x0)); col.style.width = S.w[k] + 'px' }
+    }
     h.onpointerup = () => { h.onpointermove = null; h.classList.remove('on'); store('cols', S.w) }
   })
   app.querySelectorAll('[data-act]').forEach((b) => b.onclick = (e) => {
