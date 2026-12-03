@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.2.0 · 2026-12-03
+
+- Redimensionner l'éditeur de réponse en tirant la ligne au-dessus ; la hauteur est conservée
+
 ## 0.1.10 · 2026-12-03
 
 - Afficher les mails du bon compte quand on change de compte pendant un chargement
