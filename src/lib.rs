@@ -98,6 +98,80 @@ fn directory(account: &str) -> Result<BTreeMap<String, String>, String> {
     Ok(photos)
 }
 
+fn rank_contacts(sent: &[mail::Addr], directory: &[mail::Addr], mine: &str) -> Vec<mail::Addr> {
+    let mut seen: BTreeMap<String, (usize, mail::Addr)> = BTreeMap::new();
+    for (n, a) in sent.iter().map(|a| (1, a)).chain(directory.iter().map(|a| (0, a))) {
+        let email = a.email.to_lowercase();
+        if !email.contains('@') || email == mine {
+            continue;
+        }
+        let e = seen.entry(email.clone()).or_insert((0, mail::Addr { name: String::new(), email }));
+        e.0 += n;
+        if e.1.name.is_empty() {
+            e.1.name = a.name.clone();
+        }
+    }
+    let mut out: Vec<_> = seen.into_values().collect();
+    out.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.label().to_lowercase().cmp(&b.1.label().to_lowercase())));
+    out.into_iter().take(3000).map(|(_, a)| a).collect()
+}
+
+fn gather_contacts(a: &Account) -> Vec<mail::Addr> {
+    let mut sent = Vec::new();
+    if let Ok(l) = get(&a.id, "/messages?labelIds=SENT&maxResults=150") {
+        let paths: Vec<String> = l["messages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|m| format!("/messages/{}?format=metadata&metadataHeaders=To&metadataHeaders=Cc", mail::text(&m["id"])))
+            .collect();
+        for chunk in paths.chunks(25) {
+            for m in get_many(&a.id, chunk).unwrap_or_default() {
+                for h in ["To", "Cc"] {
+                    sent.extend(mail::parse_addresses(&mail::header(&m, h)));
+                }
+            }
+        }
+    }
+    let mut dir = Vec::new();
+    let mut token = String::new();
+    for _ in 0..5 {
+        let page = format!(
+            "{PEOPLE}/people:listDirectoryPeople?readMask=names,emailAddresses&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&pageSize=1000{}",
+            if token.is_empty() { String::new() } else { format!("&pageToken={}", enc(&token)) }
+        );
+        let Ok(list) = get(&a.id, &page) else { break };
+        for p in list["people"].as_array().into_iter().flatten() {
+            let name = mail::text(&p["names"][0]["displayName"]);
+            for e in p["emailAddresses"].as_array().into_iter().flatten() {
+                dir.push(mail::Addr { name: name.clone(), email: mail::text(&e["value"]) });
+            }
+        }
+        token = mail::text(&list["nextPageToken"]);
+        if token.is_empty() {
+            break;
+        }
+    }
+    rank_contacts(&sent, &dir, &me(a).to_lowercase())
+}
+
+fn contacts() -> Value {
+    let mut all = Vec::new();
+    for a in live() {
+        let key = format!("contacts:{}", a.id);
+        let cached: Value = state(&key);
+        let list = if cached["at"].as_u64().is_some_and(|at| now() - at < DAY) {
+            cached["list"].clone()
+        } else {
+            let list = json!(gather_contacts(&a));
+            save(&key, &json!({ "at": now(), "list": list }));
+            list
+        };
+        all.extend(list.as_array().cloned().unwrap_or_default());
+    }
+    json!({ "contacts": all })
+}
+
 fn sized(url: &str) -> String {
     let base = url.rfind("=s").map_or(url, |i| &url[..i]);
     format!("{base}=s96")
@@ -970,6 +1044,7 @@ fn panel(m: Value) {
             Ok(json!(ui))
         }
         "labels" => Ok(labels()),
+        "contacts" => Ok(contacts()),
         "list" => Ok(list(&m)),
         "thread" => open_thread(&m),
         "archive" => google::call(&mail::text(&m["account"]), "POST", &format!("/threads/{}/modify", mail::text(&m["thread"])), Some(json!({ "removeLabelIds": ["INBOX"] }))).map(|_| {
@@ -1228,6 +1303,15 @@ squadron_extension!(Gmail);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn contacts_rank_by_mails_sent() {
+        let a = |n: &str, e: &str| mail::Addr { name: n.into(), email: e.into() };
+        let sent = [a("", "bob@x.fr"), a("Bob", "Bob@x.fr"), a("Me", "me@x.fr"), a("Ann", "ann@x.fr")];
+        let dir = [a("Zoé", "zoe@x.fr"), a("Ann B", "ann@x.fr"), a("", "nobody")];
+        let got: Vec<(String, String)> = rank_contacts(&sent, &dir, "me@x.fr").into_iter().map(|c| (c.name, c.email)).collect();
+        assert_eq!(got, [("Bob".into(), "bob@x.fr".into()), ("Ann".into(), "ann@x.fr".into()), ("Zoé".into(), "zoe@x.fr".into())]);
+    }
 
     #[test]
     fn labels_sort_like_gmail() {

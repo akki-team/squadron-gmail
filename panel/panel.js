@@ -64,6 +64,7 @@ const T = fr
       forward: 'Transférer',
       fwdMail: (who, at) => `· transfère le mail de ${who} de ${at}`,
       fwdPh: 'Destinataires, séparés par des virgules',
+      draft: 'Brouillon',
       writeFwd: 'Ajouter un message (facultatif)…',
       replyAll: 'Répondre à tous',
       to: 'À',
@@ -174,6 +175,7 @@ const T = fr
       forward: 'Forward',
       fwdMail: (who, at) => `· forwards ${who}'s mail of ${at}`,
       fwdPh: 'Recipients, separated by commas',
+      draft: 'Draft',
       writeFwd: 'Add a message (optional)…',
       replyAll: 'Reply all',
       to: 'To',
@@ -309,7 +311,14 @@ function store(k, v) {
 }
 addEventListener('pagehide', () => [...SAVING.keys()].forEach(flush))
 const drafts = () => stored('drafts') || {}
-const saveDraft = (k, text) => { const d = drafts(); if (text.trim()) d[k] = text; else delete d[k]; store('drafts', d) }
+const saveDraft = (k, text) => {
+  const d = drafts()
+  const had = !!d[k]
+  if (text.trim()) d[k] = text; else delete d[k]
+  store('drafts', d)
+  if (had !== !!d[k] && k !== 'new') render()
+}
+const hasDraft = (t) => { const d = drafts(); return !!(d[key(t)] || d[key(t) + ':fwd']) }
 const live = () => S.accounts.filter((a) => a.status === 'ok')
 
 squadron.on((msg) => {
@@ -453,6 +462,7 @@ function open(t) {
   S.quotes = {}
   S.toAll = false
   S.fwdTo = ''
+  S.ac = null
   if (S.mode === 'fwd') S.mode = 'all'
   if (CLEAN.size > 300) { CLEAN.clear(); PAPER.clear() }
   const show = (d, first) => {
@@ -496,7 +506,11 @@ function open(t) {
 }
 
 function loadPhotos(th) {
-  const emails = [...new Set(th.mails.flatMap((m) => [m.from, ...m.to, ...m.cc]).map((a) => a.email.toLowerCase()))].filter((e) => !(e in S.photos))
+  wantPhotos(th.mails.flatMap((m) => [m.from, ...m.to, ...m.cc]).map((a) => a.email))
+}
+
+function wantPhotos(list) {
+  const emails = [...new Set(list.map((e) => e.toLowerCase()))].filter((e) => !(e in S.photos))
   if (!emails.length) return
   emails.forEach((e) => { S.photos[e] = '' })
   for (let i = 0; i < emails.length; i += 3) {
@@ -630,7 +644,7 @@ function composeView(me, nameOf) {
   const mine = t.from.email.toLowerCase() === me
   const modes = `<span class="rtg">${[['reply', T.reply], ['all', T.replyAll], ['fwd', T.forward]].map(([m, l]) => `<button class="${S.mode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('')}</span>`
   if (S.mode === 'fwd') {
-    return `<div class="compose"><div class="to">${modes}${T.to} <input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off"> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
+    return `<div class="compose"><div class="to">${modes}${T.to} <span class="acw"><input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off">${acHtml('fto')}</span> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
     ${editorBox(key(S.thread) + ':fwd', 'reply', S.thread.account, T.writeFwd, `<button class="primary" data-act="send" ${S.sending || !S.fwdTo.trim() ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}</div>`
   }
   return `<div class="compose"><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
@@ -696,6 +710,67 @@ function editorBox(name, role, acc, ph, send) {
   return `<div class="cb">${edPh(name, role, ph, drafts()[name])}${sigPart}<div class="fmt">${fmt}${link}<span class="grow"></span><button class="flat ${S.sigEdit ? 'on' : ''}" data-act="sig" title="${T.signature}">${IC.sig}${T.signature}</button>${send}</div></div>`
 }
 
+const NF = { nto: 'to', ncc: 'cc', nsub: 'subject' }
+let PEOPLE = null
+function loadPeople() {
+  if (PEOPLE) return
+  PEOPLE = []
+  ask('contacts', {}, 170000).then((d) => {
+    const seen = new Set()
+    PEOPLE = d.contacts.filter((c) => !seen.has(c.email) && seen.add(c.email))
+  }).catch(() => { PEOPLE = null })
+}
+const fold = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+function people(v) {
+  const parts = v.split(/[,;]/)
+  const q = fold(parts.pop().trim())
+  if (!q || !PEOPLE) return []
+  const taken = new Set(parseAddrs(parts.join(',')).map((a) => a.email.toLowerCase()))
+  return PEOPLE.filter((c) => !taken.has(c.email) && (fold(c.email).startsWith(q) || fold(c.name).startsWith(q) || fold(c.name).split(/[\s.'-]+/).some((w) => w.startsWith(q)))).slice(0, 6)
+}
+const acGet = (f) => f === 'fto' ? S.fwdTo : S.compose[NF[f]]
+function acSet(f, v) {
+  if (f === 'fto') S.fwdTo = v
+  else { S.compose[NF[f]] = v; store('compose', S.compose) }
+  const b = f === 'fto' && document.querySelector('[data-act="send"]')
+  if (b) b.disabled = S.sending || !v.trim()
+}
+const acHtml = (f) => S.ac?.f !== f || !S.ac.list.length ? '' : `<div class="sug ac">${S.ac.list.map((c, i) => `<div class="si ${i === S.ac.i ? 'on' : ''}" data-ac="${i}">${av(c, true)}<span>${esc(c.name || c.email)}</span>${c.name ? `<small>${esc(c.email)}</small>` : ''}</div>`).join('')}</div>`
+function acShow(f) {
+  const old = document.querySelector(`[data-${f}]`)?.parentNode.querySelector('.sug.ac')
+  if (old) old.remove()
+  document.querySelector(`[data-${f}]`)?.insertAdjacentHTML('afterend', acHtml(f))
+  document.querySelectorAll('[data-ac]').forEach((el) => el.onmousedown = (e) => { e.preventDefault(); acPick(+el.dataset.ac) })
+}
+function acInput(f, v) {
+  acSet(f, v)
+  loadPeople()
+  S.ac = { f, list: people(v), i: 0 }
+  wantPhotos(S.ac.list.map((c) => c.email))
+  acShow(f)
+}
+function acPick(i) {
+  const f = S.ac?.f
+  const c = S.ac?.list[i]
+  if (!c) return
+  const parts = acGet(f).split(/[,;]/).slice(0, -1).map((p) => p.trim()).filter(Boolean)
+  const name = c.name.replace(/[,;"<>]/g, '').trim()
+  acSet(f, [...parts, name ? `${name} <${c.email}>` : c.email].join(', ') + ', ')
+  S.ac = null
+  const el = document.querySelector(`[data-${f}]`)
+  el.value = acGet(f)
+  el.focus()
+  el.setSelectionRange(el.value.length, el.value.length)
+  acShow(f)
+}
+function acKey(f, e) {
+  const n = S.ac?.f === f ? S.ac.list.length : 0
+  if (!n) return
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.ac.i = (S.ac.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; acShow(f) }
+  else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); acPick(S.ac.i) }
+  else if (e.key === 'Escape') { e.stopPropagation(); S.ac = null; acShow(f) }
+}
+
 const parseAddrs = (s) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).map((x) => {
   const m = x.match(/^(.*?)\s*<([^>]+)>$/)
   return m ? { name: m[1].replace(/^"|"$/g, '').trim(), email: m[2].trim() } : { name: '', email: x }
@@ -704,7 +779,7 @@ const parseAddrs = (s) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
 function newView() {
   const c = S.compose
   const acc = live().find((a) => a.id === S.acc)
-  const field = (k, lbl, v) => `<label class="nf"><span>${lbl}</span><input data-${k} value="${esc(v)}" autocomplete="off"></label>`
+  const field = (k, lbl, v) => `<label class="nf"><span>${lbl}</span><input data-${k} value="${esc(v)}" autocomplete="off">${acHtml(k)}</label>`
   return `<div class="th"><div class="tt"><h2>${T.newMail}</h2><div class="labels"><span>${esc(acc ? acc.email : '')}</span></div></div><button class="flat" data-act="discard">${IC.trash}${T.discard}</button></div>
     <div class="nform">${field('nto', T.to, c.to)}${field('ncc', 'Cc', c.cc)}${field('nsub', T.subject, c.subject)}</div>
     ${S.note ? `<p class="note ${S.noteErr ? 'err' : ''}">${esc(S.note)}</p>` : ''}
@@ -1025,7 +1100,7 @@ function listView() {
       <span class="ck" data-pick="${key(t)}"></span>
       <span class="who"><span class="nm">${esc(t.from)}</span>${t.count > 1 ? `<span class="c">${t.count}</span>` : ''}${t.important ? `<span class="imp" title="${T.boxes.important}"><svg viewBox="0 0 12 10"><path d="M0 0h8l4 5-4 5H0l3-5z"/></svg></span>` : ''}</span>
       <span class="when">${when(t.date)}</span>
-      <span class="sub">${esc(t.subject)} <em>— ${esc(t.snippet)}</em></span></div>`).join('')
+      <span class="sub">${hasDraft(t) ? `<b class="drf">${T.draft}</b> ` : ''}${esc(t.subject)} <em>— ${esc(t.snippet)}</em></span></div>`).join('')
   const errors = S.errors.map((e) => `<div class="empty" style="color:var(--err-text)">${esc(e.account ? T.failed(e.account, e.error) : e.error)}</div>`).join('')
   const more = S.moreBusy ? skelRows(3) : Object.keys(S.more).length ? `<div class="more-row"><button data-act="more">${T.more}</button></div>` : ''
   const skel = S.loading ? skelRows(Math.max(2, 10 - shown.length)) : ''
@@ -1420,13 +1495,17 @@ function wire(app) {
       render()
     }
   }
-  const fto = app.querySelector('[data-fto]')
-  if (fto) fto.oninput = () => { S.fwdTo = fto.value; const b = app.querySelector('[data-act="send"]'); if (b) b.disabled = S.sending || !fto.value.trim() }
-  const NF = { nto: 'to', ncc: 'cc', nsub: 'subject' }
-  Object.keys(NF).forEach((k) => {
-    const i = app.querySelector(`[data-${k}]`)
-    if (i) i.oninput = () => { S.compose[NF[k]] = i.value; store('compose', S.compose) }
+  ;['nto', 'ncc', 'fto'].forEach((f) => {
+    const i = app.querySelector(`[data-${f}]`)
+    if (!i) return
+    i.onfocus = () => loadPeople()
+    i.oninput = () => acInput(f, i.value)
+    i.onkeydown = (e) => acKey(f, e)
+    i.onblur = () => setTimeout(() => { if (S.ac?.f === f && !document.activeElement?.matches(`[data-${f}]`)) { S.ac = null; acShow(f) } }, 150)
   })
+  app.querySelectorAll('[data-ac]').forEach((el) => el.onmousedown = (e) => { e.preventDefault(); acPick(+el.dataset.ac) })
+  const nsub = app.querySelector('[data-nsub]')
+  if (nsub) nsub.oninput = () => { S.compose.subject = nsub.value; store('compose', S.compose) }
   app.querySelectorAll('[data-rz]').forEach((h) => h.onpointerdown = (e) => {
     e.preventDefault()
     const col = h.previousElementSibling

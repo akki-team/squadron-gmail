@@ -371,3 +371,10 @@ ol.do > li::before { content: counter(d); position: absolute; left: 0; top: 0; w
 .bulk button svg { width: 14px; height: 14px; }
 .bulk button.danger { color: var(--err-text); }
 .bulk button.flat:hover { background: var(--surface-3); }
+.row .sub .drf { color: var(--err-text); font-weight: 600; }
+.nf { position: relative; }
+.acw { position: relative; display: flex; flex: 1; min-width: 180px; }
+.acw .fto { min-width: 0; }
+.sug.ac { top: calc(100% + 2px); left: 58px; right: auto; width: min(420px, calc(100% - 58px)); }
+.acw .sug.ac { top: auto; bottom: calc(100% + 2px); left: 0; width: max(100%, 320px); }
+.sug.ac .si { height: 34px; }
