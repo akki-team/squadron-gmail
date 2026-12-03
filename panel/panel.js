@@ -294,7 +294,7 @@ const S = {
   accounts: [], acc: '', box: 'inbox', label: '', q: '', threads: [], more: {}, errors: [], loading: false,
   labels: {}, lsub: new Set(), unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', fwdTo: '', picked: new Set(), anchor: null,
   photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false,
-  compose: null, sigEdit: false, linkAt: null, gsig: {}, w: {}, lclosed: false
+  compose: null, sigEdit: false, sigOpen: false, linkAt: null, gsig: {}, w: {}, lclosed: false
 }
 const UI = {}
 const SAVING = new Map()
@@ -715,7 +715,7 @@ function editorBox(name, role, acc, ph, send) {
   const sig = sigShow(acc)
   const sigPart = S.sigEdit
     ? `<div class="sige"><div class="sigh">${IC.sig}${T.signature} · ${esc((S.accounts.find((a) => a.id === acc) || {}).email)}</div>${edPh('sig:' + acc, 'sig', T.sigPh, sig)}<div class="sigb"><button class="flat" data-act="sigoff">${T.cancel}</button><button data-act="sigsave" data-acc-sig="${esc(acc)}">${T.save}</button></div></div>`
-    : sig ? `<div class="sigv" data-act="sig" title="${T.signature}">-- <br>${sig}</div>` : ''
+    : sig ? `<button class="sigt ${S.sigOpen ? '' : 'closed'}" data-act="sigx" title="${T.signature}">${IC.down}<span>-- ${S.sigOpen ? '' : esc(sigText(sig).split('\n').map((l) => l.trim()).filter(Boolean).join(' · '))}</span></button>${S.sigOpen ? `<div class="sigv" data-act="sig" title="${T.signature}">${sig}</div>` : ''}` : ''
   const fmt = FMT.map(([c, i]) => `<button class="flat" data-fmt="${c}" title="${T.fmt[c]}">${i}</button>`).join('')
   const link = S.linkAt ? `<input class="lku" data-linkurl placeholder="${T.linkPh}">` : ''
   return `<div class="cb">${edPh(name, role, ph, drafts()[name])}${sigPart}<div class="fmt">${fmt}${link}<span class="grow"></span><button class="flat ${S.sigEdit ? 'on' : ''}" data-act="sig" title="${T.signature}">${IC.sig}${T.signature}</button>${send}</div></div>`
@@ -1568,6 +1568,7 @@ function wire(app) {
     if (a === 'new') { S.compose = stored('compose') || { to: '', cc: '', subject: '' }; S.note = ''; S.sigEdit = false; S.linkAt = null; render(); app.querySelector(S.compose.to ? '.compose .ed' : '[data-nto]')?.focus() }
     if (a === 'discard') { discardNew(); render() }
     if (a === 'lfold') { S.lclosed = !S.lclosed; store('labelsClosed', S.lclosed || null); render() }
+    if (a === 'sigx') { S.sigOpen = !S.sigOpen; render() }
     if (a === 'sig') { S.sigEdit = !S.sigEdit; render(); if (S.sigEdit) app.querySelector('.sige .ed')?.focus() }
     if (a === 'sigoff' || a === 'sigsave') {
       const acc = b.dataset.accSig || (S.compose ? S.acc : S.thread?.account)
