@@ -27,7 +27,7 @@ impl Addr {
     }
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct Attachment {
     pub id: String,
     pub name: String,
@@ -36,7 +36,7 @@ pub struct Attachment {
     pub cid: String,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 pub struct Mail {
     pub id: String,
     pub from: Addr,
@@ -750,19 +750,55 @@ pub struct Reply<'a> {
     pub references: &'a str,
     pub text: &'a str,
     pub html: &'a str,
+    pub files: &'a [(Attachment, Vec<u8>)],
+}
+
+fn b64_lines(bytes: &[u8]) -> String {
+    let body = base64::engine::general_purpose::STANDARD.encode(bytes);
+    body.as_bytes()
+        .chunks(76)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect::<Vec<_>>()
+        .join("\r\n")
 }
 
 fn part(kind: &str, text: &str) -> String {
-    let body = base64::engine::general_purpose::STANDARD
-        .encode(text.replace("\r\n", "\n").replace('\n', "\r\n").as_bytes());
-    let lines: Vec<String> = body
-        .as_bytes()
-        .chunks(76)
-        .map(|c| String::from_utf8_lossy(c).into_owned())
-        .collect();
     format!(
         "Content-Type: {kind}; charset=\"UTF-8\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{}",
-        lines.join("\r\n")
+        b64_lines(text.replace("\r\n", "\n").replace('\n', "\r\n").as_bytes())
+    )
+}
+
+fn file_part((a, data): &(Attachment, Vec<u8>)) -> String {
+    let name = encode_word(&a.name.replace(['"', '\r', '\n'], ""));
+    let cid = if a.cid.is_empty() { String::new() } else { format!("Content-ID: <{}>\r\n", a.cid) };
+    format!(
+        "Content-Type: {}; name=\"{name}\"\r\nContent-Disposition: attachment; filename=\"{name}\"\r\n{cid}Content-Transfer-Encoding: base64\r\n\r\n{}",
+        if a.mime.is_empty() { "application/octet-stream" } else { &a.mime },
+        b64_lines(data)
+    )
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+pub fn forward(m: &Mail) -> (String, String) {
+    let mut rows = vec![("From", m.from.full()), ("Date", m.date_text.clone()), ("Subject", m.subject.clone()), ("To", list(&m.to))];
+    if !m.cc.is_empty() {
+        rows.push(("Cc", list(&m.cc)));
+    }
+    let text_head: String = rows.iter().map(|(k, v)| format!("{k}: {v}\n")).collect();
+    let html_head: String = rows.iter().map(|(k, v)| format!("{k}: {}<br>", esc(v))).collect();
+    let body_text = [m.text.as_str(), m.quote.as_str()].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join("\n\n");
+    let body_html = if m.html.is_empty() && m.html_quote.is_empty() {
+        esc(&body_text).replace('\n', "<br>")
+    } else {
+        format!("{}{}", m.html, m.html_quote)
+    };
+    (
+        format!("\n\n---------- Forwarded message ---------\n{text_head}\n{body_text}"),
+        format!("<br><div class=\"gmail_quote\"><div dir=\"ltr\" class=\"gmail_attr\">---------- Forwarded message ---------<br>{html_head}</div><br><br>{body_html}</div>"),
     )
 }
 
@@ -804,17 +840,22 @@ pub fn raw(reply: &Reply) -> String {
         ));
     }
     head.push("MIME-Version: 1.0".into());
-    let message = if reply.html.is_empty() {
-        format!("{}\r\n{}\r\n", head.join("\r\n"), part("text/plain", reply.text))
+    let mut body = if reply.html.is_empty() {
+        part("text/plain", reply.text)
     } else {
         let b = "sq-alt-7f3a";
         format!(
-            "{}\r\nContent-Type: multipart/alternative; boundary=\"{b}\"\r\n\r\n--{b}\r\n{}\r\n--{b}\r\n{}\r\n--{b}--\r\n",
-            head.join("\r\n"),
+            "Content-Type: multipart/alternative; boundary=\"{b}\"\r\n\r\n--{b}\r\n{}\r\n--{b}\r\n{}\r\n--{b}--",
             part("text/plain", reply.text),
             part("text/html", reply.html)
         )
     };
+    if !reply.files.is_empty() {
+        let b = "sq-mix-2c9e";
+        let files: String = reply.files.iter().map(|f| format!("--{b}\r\n{}\r\n", file_part(f))).collect();
+        body = format!("Content-Type: multipart/mixed; boundary=\"{b}\"\r\n\r\n--{b}\r\n{body}\r\n{files}--{b}--");
+    }
+    let message = format!("{}\r\n{body}\r\n", head.join("\r\n"));
     URL_SAFE_NO_PAD.encode(message.as_bytes())
 }
 
@@ -1027,6 +1068,7 @@ mod tests {
             references: "<0@x>",
             text: "Merci\nà bientôt",
             html: "",
+            files: &[],
         });
         let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
         assert!(decoded.contains("To: =?UTF-8?B?SsOpcsO0bWU=?= <j@x>\r\n"));
@@ -1063,6 +1105,7 @@ mod tests {
             references: "",
             text: "Bonjour",
             html: "<b>Bonjour</b>",
+            files: &[],
         });
         let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
         assert!(decoded.contains("Subject: Devis\r\n"));
@@ -1071,6 +1114,28 @@ mod tests {
         assert!(decoded.contains("text/plain"));
         assert!(decoded.contains("text/html"));
         assert!(decoded.ends_with("--\r\n"));
+    }
+
+    #[test]
+    fn forward_carries_the_original_and_its_files() {
+        let m = Mail {
+            from: Addr { name: "Marie".into(), email: "m@x".into() },
+            subject: "Devis".into(),
+            date_text: "Thu, 3 Dec 2026".into(),
+            text: "Voici <le> devis".into(),
+            ..Default::default()
+        };
+        let (text, html) = forward(&m);
+        assert!(text.contains("Forwarded message") && text.contains("Subject: Devis") && text.ends_with("Voici <le> devis"));
+        assert!(html.contains("Voici &lt;le&gt; devis"));
+        let file = (Attachment { name: "devis été.pdf".into(), mime: "application/pdf".into(), ..Default::default() }, b"%PDF".to_vec());
+        let to = [Addr { name: String::new(), email: "j@x".into() }];
+        let raw = raw(&Reply { from: "me@x", to: &to, cc: &[], subject: "Fwd: Devis", in_reply_to: "", references: "", text: &text, html: &html, files: &[file] });
+        let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
+        assert!(decoded.contains("multipart/mixed") && decoded.contains("multipart/alternative"));
+        assert!(decoded.contains("Content-Disposition: attachment; filename=\"=?UTF-8?B?"));
+        assert!(decoded.contains("JVBERg=="));
+        assert!(decoded.ends_with("--sq-mix-2c9e--\r\n"));
     }
 
     #[test]

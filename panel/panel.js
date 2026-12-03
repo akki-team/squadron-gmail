@@ -50,6 +50,10 @@ const T = fr
       quoted: 'Afficher le texte cité',
       ctx: { open: 'Ouvrir', read: 'Marquer comme lu', unread: 'Marquer comme non lu', star: 'Suivre', unstar: 'Ne plus suivre', archive: 'Archiver', move: 'Déplacer vers', trash: 'Supprimer', noLabels: 'Aucun libellé dans ce compte.' },
       did: { archive: 'Fil archivé.', trash: 'Fil placé dans la corbeille.', move: (l) => `Fil déplacé vers ${l}.` },
+      didN: { archive: (n) => `${n} fils archivés.`, trash: (n) => `${n} fils placés dans la corbeille.`, move: (l, n) => `${n} fils déplacés vers ${l}.` },
+      picked: (n) => `${n} sélectionné${n > 1 ? 's' : ''}`,
+      pickAll: 'Tout sélectionner',
+      unpick: 'Désélectionner',
       inGmail: 'Ouvrir dans Gmail pour le télécharger',
       onlyYou: (who) => `${who} et vous seulement`,
       andYou: (who) => `${who} et vous`,
@@ -57,6 +61,10 @@ const T = fr
       joins: (who, n) => ` · ${who} ${n > 1 ? 'arrivent' : 'arrive'}`,
       back: ' · retour avec tout le monde',
       reply: 'Répondre',
+      forward: 'Transférer',
+      fwdMail: (who, at) => `· transfère le mail de ${who} de ${at}`,
+      fwdPh: 'Destinataires, séparés par des virgules',
+      writeFwd: 'Ajouter un message (facultatif)…',
       replyAll: 'Répondre à tous',
       to: 'À',
       answersMail: (who, at) => `· répond au mail de ${who} de ${at}`,
@@ -152,6 +160,10 @@ const T = fr
       quoted: 'Show quoted text',
       ctx: { open: 'Open', read: 'Mark as read', unread: 'Mark as unread', star: 'Star', unstar: 'Remove star', archive: 'Archive', move: 'Move to', trash: 'Delete', noLabels: 'No label in this account.' },
       did: { archive: 'Thread archived.', trash: 'Thread moved to the bin.', move: (l) => `Thread moved to ${l}.` },
+      didN: { archive: (n) => `${n} threads archived.`, trash: (n) => `${n} threads moved to the bin.`, move: (l, n) => `${n} threads moved to ${l}.` },
+      picked: (n) => `${n} selected`,
+      pickAll: 'Select all',
+      unpick: 'Clear selection',
       inGmail: 'Open in Gmail to download it',
       onlyYou: (who) => `${who} and you only`,
       andYou: (who) => `${who} and you`,
@@ -159,6 +171,10 @@ const T = fr
       joins: (who, n) => ` · ${who} join${n > 1 ? '' : 's'}`,
       back: ' · back with everyone',
       reply: 'Reply',
+      forward: 'Forward',
+      fwdMail: (who, at) => `· forwards ${who}'s mail of ${at}`,
+      fwdPh: 'Recipients, separated by commas',
+      writeFwd: 'Add a message (optional)…',
       replyAll: 'Reply all',
       to: 'To',
       answersMail: (who, at) => `· answers ${who}'s mail of ${at}`,
@@ -274,14 +290,26 @@ function ask(type, payload = {}, wait = 170000) {
 
 const S = {
   accounts: [], acc: '', box: 'inbox', label: '', q: '', threads: [], more: {}, errors: [], loading: false,
-  labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all',
+  labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', fwdTo: '', picked: new Set(), anchor: null,
   photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false,
-  compose: null, sigEdit: false, linkAt: null, gsig: {}, w: stored('cols') || {}, lclosed: !!stored('labelsClosed')
+  compose: null, sigEdit: false, linkAt: null, gsig: {}, w: {}, lclosed: false
 }
-function stored(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
-function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch {} }
-const drafts = () => { try { return JSON.parse(localStorage.getItem('drafts')) || {} } catch { return {} } }
-const saveDraft = (k, text) => { try { const d = drafts(); if (text.trim()) d[k] = text; else delete d[k]; localStorage.setItem('drafts', JSON.stringify(d)) } catch {} }
+const UI = {}
+const SAVING = new Map()
+function stored(k) { return UI[k] ?? null }
+function flush(k) {
+  clearTimeout(SAVING.get(k))
+  SAVING.delete(k)
+  ask('ui', { key: k, value: UI[k] ?? null }).catch(() => {})
+}
+function store(k, v) {
+  if (v == null) delete UI[k]; else UI[k] = v
+  clearTimeout(SAVING.get(k))
+  SAVING.set(k, setTimeout(() => flush(k), 300))
+}
+addEventListener('pagehide', () => [...SAVING.keys()].forEach(flush))
+const drafts = () => stored('drafts') || {}
+const saveDraft = (k, text) => { const d = drafts(); if (text.trim()) d[k] = text; else delete d[k]; store('drafts', d) }
 const live = () => S.accounts.filter((a) => a.status === 'ok')
 
 squadron.on((msg) => {
@@ -368,7 +396,7 @@ function nextPage(now) {
 }
 
 function loadList(more, quiet) {
-  if (!more && !quiet) { S.loading = true; S.threads = []; NEXT = null; render() }
+  if (!more && !quiet) { S.loading = true; S.threads = []; S.picked = new Set(); NEXT = null; render() }
   if (more) { S.moreBusy = true; render() }
   S.listRid = more || quiet ? 0 : seq + 1
   const keep = { acc: S.acc, box: S.box, label: S.label, q: S.q }
@@ -424,6 +452,8 @@ function open(t) {
   S.linkAt = null
   S.quotes = {}
   S.toAll = false
+  S.fwdTo = ''
+  if (S.mode === 'fwd') S.mode = 'all'
   if (CLEAN.size > 300) { CLEAN.clear(); PAPER.clear() }
   const show = (d, first) => {
     if (S.sel !== k) return
@@ -598,7 +628,12 @@ function composeView(me, nameOf) {
   const sending = new Set([...to, ...cc].map((a) => a.email.toLowerCase()))
   const missing = [...everyone].filter((e) => e !== me && !got.has(e) && !sending.has(e)).map(nameOf)
   const mine = t.from.email.toLowerCase() === me
-  return `<div class="compose"><div class="to"><span class="rtg"><button class="${S.mode === 'reply' ? 'on' : ''}" data-mode="reply">${T.reply}</button><button class="${S.mode === 'all' ? 'on' : ''}" data-mode="all">${T.replyAll}</button></span>${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
+  const modes = `<span class="rtg">${[['reply', T.reply], ['all', T.replyAll], ['fwd', T.forward]].map(([m, l]) => `<button class="${S.mode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('')}</span>`
+  if (S.mode === 'fwd') {
+    return `<div class="compose"><div class="to">${modes}${T.to} <input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off"> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
+    ${editorBox(key(S.thread) + ':fwd', 'reply', S.thread.account, T.writeFwd, `<button class="primary" data-act="send" ${S.sending || !S.fwdTo.trim() ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}</div>`
+  }
+  return `<div class="compose"><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
     ${editorBox(key(S.thread), 'reply', S.thread.account, T.write, `<button class="primary" data-act="send" ${S.sending || !to.length ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}
     ${missing.length ? `<p class="warn">${T.missing(`<b>${esc(plural(missing))}</b>`, missing.length)}</p>` : ''}</div>`
 }
@@ -986,14 +1021,30 @@ const skelRows = (n) => Array.from({ length: n }, (_, i) => `<div class="row sk"
 function listView() {
   const words = S.typed && S.typed !== S.q ? S.typed.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')) : []
   const shown = words.length ? S.threads.filter((t) => words.every((w) => `${t.from} ${t.subject} ${t.snippet}`.toLowerCase().includes(w))) : S.threads
-  const rows = shown.map((t) => `<div class="row ${t.unread ? 'unread' : ''} ${S.sel === key(t) ? 'sel' : ''} ${S.newRows?.has(key(t)) ? 'in' : ''}" ${S.newRows?.has(key(t)) ? `style="animation-delay:${S.newRows.get(key(t)) * 35}ms"` : ''} data-key="${key(t)}">
+  const rows = shown.map((t) => `<div class="row ${t.unread ? 'unread' : ''} ${S.sel === key(t) ? 'sel' : ''} ${S.picked.has(key(t)) ? 'pk' : ''} ${S.newRows?.has(key(t)) ? 'in' : ''}" ${S.newRows?.has(key(t)) ? `style="animation-delay:${S.newRows.get(key(t)) * 35}ms"` : ''} data-key="${key(t)}">
+      <span class="ck" data-pick="${key(t)}"></span>
       <span class="who"><span class="nm">${esc(t.from)}</span>${t.count > 1 ? `<span class="c">${t.count}</span>` : ''}${t.important ? `<span class="imp" title="${T.boxes.important}"><svg viewBox="0 0 12 10"><path d="M0 0h8l4 5-4 5H0l3-5z"/></svg></span>` : ''}</span>
       <span class="when">${when(t.date)}</span>
       <span class="sub">${esc(t.subject)} <em>— ${esc(t.snippet)}</em></span></div>`).join('')
   const errors = S.errors.map((e) => `<div class="empty" style="color:var(--err-text)">${esc(e.account ? T.failed(e.account, e.error) : e.error)}</div>`).join('')
   const more = S.moreBusy ? skelRows(3) : Object.keys(S.more).length ? `<div class="more-row"><button data-act="more">${T.more}</button></div>` : ''
   const skel = S.loading ? skelRows(Math.max(2, 10 - shown.length)) : ''
-  return `<div class="mid"${S.w.mid ? ` style="width:${S.w.mid}px"` : ''}><div class="search"><input placeholder="${T.search}" value="${esc(S.typed ?? S.q)}" data-search>${S.sOpen ? sugView() : ''}</div><div class="list">${errors}${rows}${skel}${rows || S.loading || errors ? '' : `<div class="empty">${T.noMail}</div>`}${more}</div></div><div class="rz" data-rz="mid"></div>`
+  return `<div class="mid"${S.w.mid ? ` style="width:${S.w.mid}px"` : ''}><div class="search"><input placeholder="${T.search}" value="${esc(S.typed ?? S.q)}" data-search>${S.sOpen ? sugView() : ''}</div>${bulkView(shown)}<div class="list ${S.picked.size ? 'picking' : ''}">${errors}${rows}${skel}${rows || S.loading || errors ? '' : `<div class="empty">${T.noMail}</div>`}${more}</div></div><div class="rz" data-rz="mid"></div>`
+}
+
+function picked() {
+  return S.threads.filter((t) => S.picked.has(key(t)))
+}
+
+function bulkView(shown) {
+  const list = picked()
+  if (!list.length) return ''
+  const all = shown.length && shown.every((t) => S.picked.has(key(t)))
+  const b = (how, icon, title, cls = '') => `<button class="flat ${cls}" data-bulk="${how}" title="${title}">${icon}</button>`
+  const unread = list.some((t) => t.unread)
+  const starred = list.every((t) => t.starred)
+  return `<div class="bulk"><span class="ck ${all ? 'on' : 'some'}" data-bulk="${all ? 'none' : 'all'}" title="${all ? T.unpick : T.pickAll}"></span><b>${T.picked(list.length)}</b><span class="grow"></span>
+    ${b(unread ? 'read' : 'unread', IC.unread, unread ? T.ctx.read : T.ctx.unread)}${b(starred ? 'unstar' : 'star', IC.starred, starred ? T.ctx.unstar : T.ctx.star)}${b('archive', IC.arch, T.ctx.archive)}${b('move', IC.label, T.ctx.move)}${b('trash', IC.trash, T.ctx.trash, 'danger')}${b('none', '✕', T.unpick)}</div>`
 }
 
 function banners() {
@@ -1010,7 +1061,7 @@ let lastRead = ''
 function render(toBottom) {
   const app = document.getElementById('app')
   const focus = document.activeElement
-  const focused = focus && ['search', 'msearch', 'nto', 'ncc', 'nsub', 'linkurl'].find((k) => focus.dataset?.[k] !== undefined)
+  const focused = focus && ['search', 'msearch', 'nto', 'ncc', 'nsub', 'linkurl', 'fto'].find((k) => focus.dataset?.[k] !== undefined)
   const edf = focus && focus.classList?.contains('ed') ? focus : null
   const sel = getSelection()
   const rg = edf && sel.rangeCount ? (({ startContainer: a, startOffset: b, endContainer: c, endOffset: d }) => [a, b, c, d])(sel.getRangeAt(0)) : null
@@ -1121,21 +1172,24 @@ function emptyView() {
 }
 
 function ctxView() {
-  const t = S.threads.find((x) => key(x) === S.ctx.key)
+  const list = S.threads.filter((x) => S.ctx.keys.includes(key(x)))
+  const t = list[0]
   if (!t) return ''
   const x = Math.max(8, Math.min(S.ctx.x, innerWidth - 248))
   const y = Math.max(8, Math.min(S.ctx.y, innerHeight - 300))
   const o = (how, icon, label, cls = '') => `<div class="o ${cls}" data-ctx="${how}">${icon}<span>${label}</span></div>`
   if (S.ctx.sub) {
     const labels = S.labels[t.account] || []
-    const names = labels.map((l) => l.name)
+    const names = labels.map((l) => l.name).filter((n) => list.every((x) => (S.labels[x.account] || []).some((l) => l.name === n)))
     return `<div class="menu ctx" style="left:${x}px;top:${y}px"><div class="pt"><span data-ctx="sub">${IC.back}</span>${T.ctx.move}</div>
       ${names.length ? names.map((n) => `<div class="o" data-ctx="move" data-label="${esc(n)}"><span class="dot" style="background:${(labels.find((l) => l.name === n) || {}).color || 'var(--surface-3)'}"></span><span>${esc(n)}</span></div>`).join('') : `<div class="note">${T.ctx.noLabels}</div>`}</div>`
   }
+  const unread = list.some((x) => x.unread)
+  const starred = list.every((x) => x.starred)
   return `<div class="menu ctx" style="left:${x}px;top:${y}px">
-    ${o('open', IC.ext, T.ctx.open)}
-    ${o(t.unread ? 'read' : 'unread', IC.unread, t.unread ? T.ctx.read : T.ctx.unread)}
-    ${o(t.starred ? 'unstar' : 'star', IC.starred, t.starred ? T.ctx.unstar : T.ctx.star)}
+    ${list.length > 1 ? `<div class="pt">${T.picked(list.length)}</div>` : o('open', IC.ext, T.ctx.open)}
+    ${o(unread ? 'read' : 'unread', IC.unread, unread ? T.ctx.read : T.ctx.unread)}
+    ${o(starred ? 'unstar' : 'star', IC.starred, starred ? T.ctx.unstar : T.ctx.star)}
     <hr>
     ${o('archive', IC.arch, T.ctx.archive)}
     <div class="o" data-ctx="sub">${IC.label}<span>${T.ctx.move}</span>${IC.next}</div>
@@ -1187,22 +1241,38 @@ function previewView() {
     <div class="pvi pvb">${src ? `<img src="${src}" alt="${esc(x.a.name)}">` : '<span class="ring"></span>'}</div></div>`
 }
 
-function threadDo(t, how, label) {
-  const k = key(t)
+function threadDo(list, how, label) {
   const gone = how === 'archive' || how === 'trash' || how === 'move'
-  if (how === 'read' || how === 'unread') {
-    t.unread = how === 'unread'
-    S.unread[t.account] = Math.max(0, (S.unread[t.account] || 0) + (t.unread ? 1 : -1))
-  }
-  if (how === 'star' || how === 'unstar') t.starred = how === 'star'
+  const keys = new Set(list.map(key))
+  const todo = list.filter((t) => !((how === 'read' && !t.unread) || (how === 'unread' && t.unread)))
+  todo.forEach((t) => {
+    if (how === 'read' || how === 'unread') {
+      t.unread = how === 'unread'
+      S.unread[t.account] = Math.max(0, (S.unread[t.account] || 0) + (t.unread ? 1 : -1))
+    }
+    if (how === 'star' || how === 'unstar') t.starred = how === 'star'
+  })
   if (gone) {
-    S.threads = S.threads.filter((x) => key(x) !== k)
-    if (S.sel === k) { S.sel = null; S.thread = null }
+    S.threads = S.threads.filter((x) => !keys.has(key(x)))
+    S.picked = new Set([...S.picked].filter((k) => !keys.has(k)))
+    if (keys.has(S.sel)) { S.sel = null; S.thread = null }
   }
   render()
-  ask('do', { account: t.account, thread: t.id, how, label })
-    .then(() => { if (gone) note(how === 'move' ? T.did.move(label) : T.did[how]) })
+  const n = todo.length
+  Promise.all(todo.map((t) => ask('do', { account: t.account, thread: t.id, how, label })))
+    .then(() => { if (gone && n) note(n > 1 ? (how === 'move' ? T.didN.move(label, n) : T.didN[how](n)) : how === 'move' ? T.did.move(label) : T.did[how]) })
     .catch((err) => { note(err.message, true); loadList(false, true) })
+}
+
+function pick(k, e) {
+  const keys = S.threads.map(key)
+  if (e.shiftKey && S.anchor && keys.includes(S.anchor)) {
+    const [a, b] = [keys.indexOf(S.anchor), keys.indexOf(k)].sort((x, y) => x - y)
+    keys.slice(a, b + 1).forEach((x) => S.picked.add(x))
+  } else if (S.picked.has(k)) S.picked.delete(k)
+  else S.picked.add(k)
+  S.anchor = k
+  render()
 }
 
 let viewTimer
@@ -1231,20 +1301,33 @@ function agentName(id) {
 
 function wire(app) {
   app.querySelectorAll('[data-key]').forEach((r) => {
-    r.onclick = () => { const t = S.threads.find((x) => key(x) === r.dataset.key); if (t) open(t) }
+    r.onclick = (e) => {
+      if (e.target.closest('[data-pick]') || e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); return pick(r.dataset.key, e) }
+      S.anchor = r.dataset.key
+      const t = S.threads.find((x) => key(x) === r.dataset.key)
+      if (t) open(t)
+    }
     r.onmouseenter = () => { clearTimeout(r.peekTimer); r.peekTimer = setTimeout(() => { const t = S.threads.find((x) => key(x) === r.dataset.key); if (t) peek(t, true) }, 120) }
     r.onmouseleave = () => clearTimeout(r.peekTimer)
-    r.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); S.ctx = { key: r.dataset.key, x: e.clientX, y: e.clientY, sub: null }; S.menu = null; render() }
+    r.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); S.ctx = { keys: S.picked.has(r.dataset.key) ? [...S.picked] : [r.dataset.key], x: e.clientX, y: e.clientY, sub: null }; S.menu = null; render() }
   })
   app.querySelectorAll('[data-ctx]').forEach((o) => o.onclick = (e) => {
     e.stopPropagation()
-    const t = S.threads.find((x) => key(x) === S.ctx.key)
+    const list = S.threads.filter((x) => S.ctx.keys.includes(key(x)))
     const how = o.dataset.ctx
     if (how === 'sub') { S.ctx.sub = S.ctx.sub ? null : 'move'; render(); return }
     S.ctx = null
-    if (!t) { render(); return }
-    if (how === 'open') open(t)
-    else threadDo(t, how, o.dataset.label)
+    if (!list.length) { render(); return }
+    if (how === 'open') open(list[0])
+    else threadDo(list, how, o.dataset.label)
+  })
+  app.querySelectorAll('[data-bulk]').forEach((b) => b.onclick = (e) => {
+    e.stopPropagation()
+    const how = b.dataset.bulk
+    if (how === 'none') { S.picked = new Set(); render(); return }
+    if (how === 'all') { app.querySelectorAll('.list [data-key]').forEach((r) => S.picked.add(r.dataset.key)); render(); return }
+    if (how === 'move') { const r = b.getBoundingClientRect(); S.ctx = { keys: [...S.picked], x: r.left, y: r.bottom + 4, sub: 'move' }; render(); return }
+    threadDo(picked(), how)
   })
   app.querySelectorAll('[data-file]').forEach((b) => b.onclick = (e) => {
     e.stopPropagation()
@@ -1275,7 +1358,7 @@ function wire(app) {
     t.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash')
   })
-  app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; render() })
+  app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; render(); if (S.mode === 'fwd') app.querySelector('[data-fto]')?.focus() })
   app.querySelectorAll('[data-menu]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.menu = o.dataset.menu; S.mq = ''; render(); if (S.menu === 'launch') app.querySelector('[data-msearch]')?.focus() })
   const ms = app.querySelector('[data-msearch]')
   if (ms) {
@@ -1337,6 +1420,8 @@ function wire(app) {
       render()
     }
   }
+  const fto = app.querySelector('[data-fto]')
+  if (fto) fto.oninput = () => { S.fwdTo = fto.value; const b = app.querySelector('[data-act="send"]'); if (b) b.disabled = S.sending || !fto.value.trim() }
   const NF = { nto: 'to', ncc: 'cc', nsub: 'subject' }
   Object.keys(NF).forEach((k) => {
     const i = app.querySelector(`[data-${k}]`)
@@ -1396,8 +1481,36 @@ function wire(app) {
   })
 }
 
+function sendForward() {
+  const th = S.thread
+  const name = key(th) + ':fwd'
+  const el = ED[name]
+  if (S.sending) return
+  const to = parseAddrs(S.fwdTo)
+  const bad = to.filter((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email))
+  if (bad.length) return note(T.badAddr(bad.map((a) => a.email).join(', ')), true)
+  if (!to.length) return note(T.noTo, true)
+  const { t } = recipients(th.email.toLowerCase())
+  const body = el && el.textContent.trim() ? mailBody(el, th.account) : mailBody(document.createElement('div'), th.account)
+  S.sending = true
+  S.note = ''
+  render()
+  ask('send', { account: th.account, thread: '', reply: '', forward: t.id, to, cc: [], ...body })
+    .then(() => {
+      S.sending = false
+      delete ED[name]
+      saveDraft(name, '')
+      S.fwdTo = ''
+      S.mode = 'all'
+      note(T.sent(th.email))
+      loadList(false, true)
+    })
+    .catch((e) => { S.sending = false; note(e.message, true) })
+}
+
 function sendReply() {
   const th = S.thread
+  if (th && S.mode === 'fwd') return sendForward()
   const el = th && ED[key(th)]
   if (!th || S.sending || !el || !el.textContent.trim()) return
   const { t, to, cc } = recipients(th.email.toLowerCase())
@@ -1438,6 +1551,7 @@ function act(how, agent) {
 document.addEventListener('click', () => { if (S.menu || S.accMenu || S.ctx) { S.menu = null; S.accMenu = false; S.ctx = null; render() } })
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && (S.ctx || S.preview)) { S.ctx = null; S.preview = null; render() }
+  else if (e.key === 'Escape' && S.picked.size) { S.picked = new Set(); render() }
   if (S.preview && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) step(e.key === 'ArrowRight' ? 1 : -1)
 })
 document.addEventListener('contextmenu', (e) => { if (S.ctx) { e.preventDefault(); S.ctx = null; render() } })
@@ -1602,12 +1716,17 @@ function keep() {
   ask('guide', { save: { start: G.start, kind: G.kind, step: G.step, done: [...G.done] } }).catch(() => {})
 }
 
-S.ready = true
-render()
-ask('view').then((v) => {
-  if (!v || !v.threads) return
-  Object.assign(S, v, { scroll: v.scroll, restored: true })
-}).catch(() => {}).finally(() => squadron.send({ type: 'ready' }))
+ask('ui').then((u) => Object.assign(UI, u)).catch(() => {}).finally(() => {
+  S.w = stored('cols') || {}
+  S.lclosed = !!stored('labelsClosed')
+  if (stored('compose') || drafts().new) S.compose = stored('compose') || { to: '', cc: '', subject: '' }
+  S.ready = true
+  render()
+  ask('view').then((v) => {
+    if (!v || !v.threads) return
+    Object.assign(S, v, { scroll: v.scroll, restored: true })
+  }).catch(() => {}).finally(() => squadron.send({ type: 'ready' }))
+})
 ask('guide').then((g) => {
   if (!g || !g.start) return
   Object.assign(G, { start: g.start, kind: g.kind || 'work', step: g.step || 0, done: new Set(g.done || []) })

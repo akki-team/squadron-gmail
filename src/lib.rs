@@ -684,6 +684,25 @@ fn list(m: &Value) -> Value {
     json!({ "threads": threads, "more": next, "errors": errors })
 }
 
+fn label_order(name: &str) -> Vec<(bool, String)> {
+    name.chars()
+        .map(|c| {
+            let base = match c.to_lowercase().next().unwrap_or(c) {
+                'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
+                'é' | 'è' | 'ê' | 'ë' => 'e',
+                'î' | 'ï' | 'í' => 'i',
+                'ô' | 'ö' | 'ó' | 'õ' => 'o',
+                'ù' | 'û' | 'ü' | 'ú' => 'u',
+                'ç' => 'c',
+                'ñ' => 'n',
+                '/' => '\0',
+                l => l,
+            };
+            (base.is_alphanumeric(), base.to_string())
+        })
+        .collect()
+}
+
 fn labels() -> Value {
     let (mut labels, mut unread) = (serde_json::Map::new(), serde_json::Map::new());
     for a in live() {
@@ -701,7 +720,7 @@ fn labels() -> Value {
                 json!({ "name": mail::text(&l["name"]), "color": mail::text(&l["color"]["backgroundColor"]) })
             })
             .collect();
-        mine.sort_by_key(|l| mail::text(&l["name"]));
+        mine.sort_by_key(|l| label_order(&mail::text(&l["name"])));
         if !v[0].is_null() {
             save(&format!("labels:{}", a.id), &ids);
         }
@@ -790,19 +809,37 @@ fn addrs(v: &Value) -> Vec<mail::Addr> {
 }
 
 fn send_reply(m: &Value) -> Result<(), String> {
-    let (account_id, id, target) = (
+    let (account_id, id, target, fwd) = (
         mail::text(&m["account"]),
         mail::text(&m["thread"]),
         mail::text(&m["reply"]),
+        mail::text(&m["forward"]),
     );
     let a = account(&account_id)?;
-    let text = mail::text(&m["text"]);
+    let mut text = mail::text(&m["text"]);
     let (to, cc) = (addrs(&m["to"]), addrs(&m["cc"]));
-    if text.trim().is_empty() || to.is_empty() {
+    if (text.trim().is_empty() && fwd.is_empty()) || to.is_empty() {
         return Err("A mail needs a text and at least one recipient.".into());
     }
-    let html = mail::text(&m["html"]);
-    let (subject, in_reply_to, references) = if target.is_empty() {
+    let mut html = mail::text(&m["html"]);
+    let mut files = Vec::new();
+    let (subject, in_reply_to, references) = if !fwd.is_empty() {
+        let original = mail::mail(&get(&account_id, &format!("/messages/{fwd}?format=full"))?);
+        let paths: Vec<String> = original.attachments.iter().map(|f| format!("/messages/{fwd}/attachments/{}", f.id)).collect();
+        for (f, v) in original.attachments.iter().zip(google::get_many(&account_id, &paths)?) {
+            if v.is_null() {
+                return Err(format!("Could not fetch the attachment {} to forward it.", f.name));
+            }
+            files.push((f.clone(), mail::decode(&mail::text(&v["data"]))));
+        }
+        let (t, h) = mail::forward(&original);
+        text.push_str(&t);
+        html.push_str(&h);
+        let s = original.subject.clone();
+        let low = s.to_lowercase();
+        let subject = if low.starts_with("fwd:") || low.starts_with("tr:") { s } else { format!("Fwd: {s}") };
+        (subject, String::new(), String::new())
+    } else if target.is_empty() {
         (mail::text(&m["subject"]), String::new(), String::new())
     } else {
         let original = get(
@@ -826,6 +863,7 @@ fn send_reply(m: &Value) -> Result<(), String> {
         references: &references,
         text: &text,
         html: &html,
+        files: &files,
     });
     let body = if id.is_empty() { json!({ "raw": raw }) } else { json!({ "raw": raw, "threadId": id }) };
     google::call(
@@ -918,6 +956,18 @@ fn panel(m: Value) {
                 save("guide", &m["save"]);
             }
             Ok(state::<Value>("guide"))
+        }
+        "ui" => {
+            let mut ui: BTreeMap<String, Value> = state("ui");
+            if let Some(k) = m["key"].as_str() {
+                if m["value"].is_null() {
+                    ui.remove(k);
+                } else {
+                    ui.insert(k.to_string(), m["value"].clone());
+                }
+                save("ui", &ui);
+            }
+            Ok(json!(ui))
         }
         "labels" => Ok(labels()),
         "list" => Ok(list(&m)),
@@ -1178,6 +1228,13 @@ squadron_extension!(Gmail);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn labels_sort_like_gmail() {
+        let mut l = vec!["Zeta", "_Test", "équipe", "Alpha 2", "Alpha/Sub", "alpha", "2026", "Beta"];
+        l.sort_by_key(|n| label_order(n));
+        assert_eq!(l, ["_Test", "2026", "alpha", "Alpha/Sub", "Alpha 2", "Beta", "équipe", "Zeta"]);
+    }
 
     #[test]
     fn plain_names() {
