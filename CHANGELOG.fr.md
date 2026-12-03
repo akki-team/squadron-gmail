@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.3.0 · 2026-12-03
+
+- La signature est repliée par défaut sous l'éditeur ; un clic l'affiche
+
 ## 0.2.0 · 2026-12-03
 
 - Redimensionner l'éditeur de réponse en tirant la ligne au-dessus ; la hauteur est conservée
