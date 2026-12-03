@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 · 2026-12-03
+
+- Show sub-labels under their parent label, and fold them away with the arrow next to it
+
 ## 0.1.8 · 2026-12-03
 
 - Mark the threads with an unsent reply or forward with a red Draft

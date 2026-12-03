@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.1.9 · 2026-12-03
+
+- Afficher les sous-libellés sous leur libellé parent, et les replier avec la flèche à côté
+
 ## 0.1.8 · 2026-12-03
 
 - Marquer d'un Brouillon rouge les fils qui ont une réponse ou un transfert non envoyé
