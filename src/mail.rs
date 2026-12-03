@@ -749,10 +749,25 @@ pub struct Reply<'a> {
     pub in_reply_to: &'a str,
     pub references: &'a str,
     pub text: &'a str,
+    pub html: &'a str,
+}
+
+fn part(kind: &str, text: &str) -> String {
+    let body = base64::engine::general_purpose::STANDARD
+        .encode(text.replace("\r\n", "\n").replace('\n', "\r\n").as_bytes());
+    let lines: Vec<String> = body
+        .as_bytes()
+        .chunks(76)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect();
+    format!(
+        "Content-Type: {kind}; charset=\"UTF-8\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{}",
+        lines.join("\r\n")
+    )
 }
 
 pub fn raw(reply: &Reply) -> String {
-    let subject = if reply.subject.to_lowercase().starts_with("re:") {
+    let subject = if reply.in_reply_to.is_empty() || reply.subject.to_lowercase().starts_with("re:") {
         reply.subject.to_string()
     } else {
         format!("Re: {}", reply.subject)
@@ -789,21 +804,17 @@ pub fn raw(reply: &Reply) -> String {
         ));
     }
     head.push("MIME-Version: 1.0".into());
-    head.push("Content-Type: text/plain; charset=\"UTF-8\"".into());
-    head.push("Content-Transfer-Encoding: base64".into());
-    let body = base64::engine::general_purpose::STANDARD.encode(
-        reply
-            .text
-            .replace("\r\n", "\n")
-            .replace('\n', "\r\n")
-            .as_bytes(),
-    );
-    let lines: Vec<String> = body
-        .as_bytes()
-        .chunks(76)
-        .map(|c| String::from_utf8_lossy(c).into_owned())
-        .collect();
-    let message = format!("{}\r\n\r\n{}\r\n", head.join("\r\n"), lines.join("\r\n"));
+    let message = if reply.html.is_empty() {
+        format!("{}\r\n{}\r\n", head.join("\r\n"), part("text/plain", reply.text))
+    } else {
+        let b = "sq-alt-7f3a";
+        format!(
+            "{}\r\nContent-Type: multipart/alternative; boundary=\"{b}\"\r\n\r\n--{b}\r\n{}\r\n--{b}\r\n{}\r\n--{b}--\r\n",
+            head.join("\r\n"),
+            part("text/plain", reply.text),
+            part("text/html", reply.html)
+        )
+    };
     URL_SAFE_NO_PAD.encode(message.as_bytes())
 }
 
@@ -1015,6 +1026,7 @@ mod tests {
             in_reply_to: "<1@x>",
             references: "<0@x>",
             text: "Merci\nà bientôt",
+            html: "",
         });
         let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
         assert!(decoded.contains("To: =?UTF-8?B?SsOpcsO0bWU=?= <j@x>\r\n"));
@@ -1034,6 +1046,31 @@ mod tests {
             .unwrap(),
             "Merci\r\nà bientôt"
         );
+    }
+
+    #[test]
+    fn new_mail_with_html_is_multipart_without_re() {
+        let to = [Addr {
+            name: String::new(),
+            email: "j@x".into(),
+        }];
+        let raw = raw(&Reply {
+            from: "me@x",
+            to: &to,
+            cc: &[],
+            subject: "Devis",
+            in_reply_to: "",
+            references: "",
+            text: "Bonjour",
+            html: "<b>Bonjour</b>",
+        });
+        let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
+        assert!(decoded.contains("Subject: Devis\r\n"));
+        assert!(!decoded.contains("In-Reply-To"));
+        assert!(decoded.contains("multipart/alternative"));
+        assert!(decoded.contains("text/plain"));
+        assert!(decoded.contains("text/html"));
+        assert!(decoded.ends_with("--\r\n"));
     }
 
     #[test]

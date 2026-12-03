@@ -89,7 +89,20 @@ const T = fr
       download: 'Télécharger',
       pending: (who) => `Connexion de ${who} en attente dans votre navigateur…`,
       settings: 'Réglages',
-      failed: (who, e) => `${who} : ${e}`
+      failed: (who, e) => `${who} : ${e}`,
+      newMail: 'Nouveau message',
+      subject: 'Objet',
+      writeNew: 'Écrire votre message…',
+      discard: 'Supprimer le brouillon',
+      signature: 'Signature',
+      sigPh: 'Votre signature…',
+      save: 'Enregistrer',
+      cancel: 'Annuler',
+      noTo: 'Ajoutez au moins un destinataire.',
+      badAddr: (s) => `Adresse invalide : ${s}`,
+      noText: 'Le message est vide.',
+      linkPh: 'Adresse du lien, puis Entrée',
+      fmt: { bold: 'Gras', italic: 'Italique', underline: 'Souligné', insertUnorderedList: 'Liste à puces', insertOrderedList: 'Liste numérotée', createLink: 'Lien', removeFormat: 'Effacer la mise en forme' }
     }
   : {
       othersUnread: 'Unread in your other accounts',
@@ -178,7 +191,20 @@ const T = fr
       download: 'Download',
       pending: (who) => `Waiting for the sign-in of ${who} in your browser…`,
       settings: 'Settings',
-      failed: (who, e) => `${who}: ${e}`
+      failed: (who, e) => `${who}: ${e}`,
+      newMail: 'New mail',
+      subject: 'Subject',
+      writeNew: 'Write your mail…',
+      discard: 'Discard draft',
+      signature: 'Signature',
+      sigPh: 'Your signature…',
+      save: 'Save',
+      cancel: 'Cancel',
+      noTo: 'Add at least one recipient.',
+      badAddr: (s) => `Invalid address: ${s}`,
+      noText: 'The mail is empty.',
+      linkPh: 'Link address, then Enter',
+      fmt: { bold: 'Bold', italic: 'Italic', underline: 'Underline', insertUnorderedList: 'Bulleted list', insertOrderedList: 'Numbered list', createLink: 'Link', removeFormat: 'Clear formatting' }
     }
 
 const LOGO = '<svg viewBox="52 42 88 66"><path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6"/><path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15"/><path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2"/><path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92"/><path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2"/></svg>'
@@ -205,6 +231,11 @@ const IC = {
   folder: svg('<path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/>', 1.4),
   next: svg('<path d="m6 3 5 5-5 5"/>'),
   trash: svg('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/>'),
+  pen: svg('<path d="M10.5 2.5 13.5 5.5 6 13H3v-3z"/>'),
+  ul: svg('<path d="M6.5 4H14M6.5 8H14M6.5 12H14"/><circle cx="3" cy="4" r=".9" fill="currentColor"/><circle cx="3" cy="8" r=".9" fill="currentColor"/><circle cx="3" cy="12" r=".9" fill="currentColor"/>'),
+  ol: svg('<path d="M6.5 4H14M6.5 8H14M6.5 12H14"/><path d="M2.3 2.8h1v3M2 8.2c.3-.6 1.6-.6 1.6.2 0 .7-1.6 1.2-1.6 2h1.7" stroke-width="1"/>'),
+  clear: svg('<path d="M4 3h8M8 3 6 13M3 3l10 10"/>'),
+  sig: svg('<path d="M2 12c2-4 3-8 5-8s-1 7 1 7 2-3 3-3 1 2 3 2"/>'),
   clip: svg('<path d="M10.5 5 6 9.5a1.5 1.5 0 0 0 2 2L13 6.5a3 3 0 0 0-4-4L4 7.5a4.5 4.5 0 0 0 6.5 6.5L14 10.5"/>')
 }
 const PALETTE = ['#F472B6', '#60A5FA', '#A3E635', '#FACC15', '#2DD4BF', '#A78BFA']
@@ -243,9 +274,12 @@ function ask(type, payload = {}, wait = 170000) {
 
 const S = {
   accounts: [], acc: '', box: 'inbox', label: '', q: '', threads: [], more: {}, errors: [], loading: false,
-  labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', draft: '',
-  photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false
+  labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all',
+  photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false,
+  compose: null, sigEdit: false, linkAt: null, gsig: {}, w: stored('cols') || {}, lclosed: !!stored('labelsClosed')
 }
+function stored(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 const drafts = () => { try { return JSON.parse(localStorage.getItem('drafts')) || {} } catch { return {} } }
 const saveDraft = (k, text) => { try { const d = drafts(); if (text.trim()) d[k] = text; else delete d[k]; localStorage.setItem('drafts', JSON.stringify(d)) } catch {} }
 const live = () => S.accounts.filter((a) => a.status === 'ok')
@@ -280,7 +314,7 @@ squadron.on((msg) => {
 
 function refresh(quiet) {
   if (!live().length) { S.threads = []; render(); return }
-  ask('labels').then((d) => { S.labels = d.labels; S.unread = d.unread; render() }).catch(() => {})
+  ask('labels').then((d) => { S.labels = d.labels; S.unread = d.unread }).catch(() => {}).finally(() => { S.labelsDone = true; render() })
   const th = S.restored && S.thread
   if (th) ask('thread', { account: th.account, thread: th.id }).then((d) => { if (S.thread && S.thread.id === d.id) { S.thread = d; render() } }).catch(() => {})
   else if (S.restored && S.sel) { const t = S.threads.find((x) => key(x) === S.sel); if (t) open(t) }
@@ -385,7 +419,9 @@ function open(t) {
   S.thread = null
   S.menu = null
   S.note = ''
-  S.draft = drafts()[k] || ''
+  S.compose = null
+  S.sigEdit = false
+  S.linkAt = null
   S.quotes = {}
   S.toAll = false
   if (CLEAN.size > 300) { CLEAN.clear(); PAPER.clear() }
@@ -498,7 +534,7 @@ function threadView() {
       const thumb = img && S.thumbs[a.id]
       const open = img ? `data-att="${m.id}" data-aid="${esc(a.id)}"` : ''
       const gmail = `href="${esc(th.url)}" target="_blank" title="${T.inGmail}"`
-      return `<div class="fa ${img ? 'img' : ''}"><div class="fth ${kind(ext)}" ${open}>${thumb ? `<img src="${thumb}" alt="">` : img ? '<span class="ring"></span>' : `<span>${esc(ext)}</span>`}</div>
+      return `<div class="fa ${img ? 'img' : ''}"><div class="fth ${kind(ext)} ${img && !thumb ? 'sk' : ''}" ${open}>${thumb ? `<img src="${thumb}" alt="">` : img ? '' : `<span>${esc(ext)}</span>`}</div>
         <div class="fm"><b title="${esc(a.name)}">${esc(a.name)}</b><small>${esc(ext)} · ${size(a.size)}</small></div>
         <div class="fb">${OPENS.has((a.name.split('.').pop() || '').toLowerCase()) ? `<button data-file="${m.id}" data-fid="${esc(a.id)}" data-fname="${esc(a.name)}">${IC.ext}${T.ctx.open}</button>` : `<a ${gmail}>${IC.ext}${T.ctx.open}</a>`}<a ${gmail}>${IC.dl}${T.download}</a></div></div>`
     }).join('')
@@ -563,8 +599,109 @@ function composeView(me, nameOf) {
   const missing = [...everyone].filter((e) => e !== me && !got.has(e) && !sending.has(e)).map(nameOf)
   const mine = t.from.email.toLowerCase() === me
   return `<div class="compose"><div class="to"><span class="rtg"><button class="${S.mode === 'reply' ? 'on' : ''}" data-mode="reply">${T.reply}</button><button class="${S.mode === 'all' ? 'on' : ''}" data-mode="all">${T.replyAll}</button></span>${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
-    <div class="cb"><textarea placeholder="${T.write}" data-draft>${esc(S.draft)}</textarea><button class="primary" data-act="send" ${S.sending || !to.length ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button></div>
+    ${editorBox(key(S.thread), 'reply', S.thread.account, T.write, `<button class="primary" data-act="send" ${S.sending || !to.length ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}
     ${missing.length ? `<p class="warn">${T.missing(`<b>${esc(plural(missing))}</b>`, missing.length)}</p>` : ''}</div>`
+}
+
+const ED = {}
+let LASTED = null
+const asHtml = (h) => !h ? '' : /<[a-z][\s\S]*>/i.test(h) ? h : esc(h).replace(/\n/g, '<br>')
+
+function edPh(name, role, ph, init) {
+  if (!ED[name]) {
+    const el = document.createElement('div')
+    el.className = 'ed'
+    el.contentEditable = 'true'
+    Object.assign(el.dataset, { ph, role, name })
+    el.innerHTML = asHtml(init)
+    el.onfocus = () => { LASTED = el }
+    el.oninput = () => { if (el.innerHTML === '<br>') el.innerHTML = ''; if (role !== 'sig') saveDraft(name, el.innerHTML) }
+    el.onpaste = (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }
+    el.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (role === 'reply') sendReply(); if (role === 'new') sendNew() } }
+    ED[name] = el
+  }
+  return `<div data-ed="${esc(name)}"></div>`
+}
+
+const FMT = [['bold', '<b>B</b>'], ['italic', '<i>I</i>'], ['underline', '<u>U</u>'], ['insertUnorderedList', IC.ul], ['insertOrderedList', IC.ol], ['createLink', IC.link], ['removeFormat', IC.clear]]
+const sigs = () => stored('sigs') || {}
+
+function sigShow(acc) {
+  const own = sigs()[acc]
+  if (own != null) return own
+  if (S.gsig[acc] === undefined) {
+    S.gsig[acc] = ''
+    ask('signature', { account: acc }).then((d) => { S.gsig[acc] = d.html || ''; if (S.gsig[acc]) render() }).catch(() => {})
+  }
+  return S.gsig[acc] ? cleaned('sig:' + acc, S.gsig[acc], []).html : ''
+}
+
+function sigText(html) {
+  const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '$&\n'), 'text/html')
+  return doc.body.textContent.replace(/\n{3,}/g, '\n\n').trim()
+}
+
+function mailBody(el, acc) {
+  const own = sigs()[acc]
+  const sig = own != null ? own : S.gsig[acc] || ''
+  const st = sig && sigText(sig)
+  return {
+    text: el.innerText.trim() + (st ? `\n\n-- \n${st}` : ''),
+    html: `<div dir="auto">${el.innerHTML}</div>${st ? `<br><div class="gmail_signature">-- <br>${sig}</div>` : ''}`
+  }
+}
+
+function editorBox(name, role, acc, ph, send) {
+  const sig = sigShow(acc)
+  const sigPart = S.sigEdit
+    ? `<div class="sige"><div class="sigh">${IC.sig}${T.signature} · ${esc((S.accounts.find((a) => a.id === acc) || {}).email)}</div>${edPh('sig:' + acc, 'sig', T.sigPh, sig)}<div class="sigb"><button class="flat" data-act="sigoff">${T.cancel}</button><button data-act="sigsave" data-acc-sig="${esc(acc)}">${T.save}</button></div></div>`
+    : sig ? `<div class="sigv" data-act="sig" title="${T.signature}">-- <br>${sig}</div>` : ''
+  const fmt = FMT.map(([c, i]) => `<button class="flat" data-fmt="${c}" title="${T.fmt[c]}">${i}</button>`).join('')
+  const link = S.linkAt ? `<input class="lku" data-linkurl placeholder="${T.linkPh}">` : ''
+  return `<div class="cb">${edPh(name, role, ph, drafts()[name])}${sigPart}<div class="fmt">${fmt}${link}<span class="grow"></span><button class="flat ${S.sigEdit ? 'on' : ''}" data-act="sig" title="${T.signature}">${IC.sig}${T.signature}</button>${send}</div></div>`
+}
+
+const parseAddrs = (s) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).map((x) => {
+  const m = x.match(/^(.*?)\s*<([^>]+)>$/)
+  return m ? { name: m[1].replace(/^"|"$/g, '').trim(), email: m[2].trim() } : { name: '', email: x }
+})
+
+function newView() {
+  const c = S.compose
+  const acc = live().find((a) => a.id === S.acc)
+  const field = (k, lbl, v) => `<label class="nf"><span>${lbl}</span><input data-${k} value="${esc(v)}" autocomplete="off"></label>`
+  return `<div class="th"><div class="tt"><h2>${T.newMail}</h2><div class="labels"><span>${esc(acc ? acc.email : '')}</span></div></div><button class="flat" data-act="discard">${IC.trash}${T.discard}</button></div>
+    <div class="nform">${field('nto', T.to, c.to)}${field('ncc', 'Cc', c.cc)}${field('nsub', T.subject, c.subject)}</div>
+    ${S.note ? `<p class="note ${S.noteErr ? 'err' : ''}">${esc(S.note)}</p>` : ''}
+    <div class="compose grow">${editorBox('new', 'new', S.acc, T.writeNew, `<button class="primary" data-act="sendnew" ${S.sending ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}</div>`
+}
+
+function sendNew() {
+  const c = S.compose
+  const el = ED.new
+  if (S.sending || !c) return
+  const to = parseAddrs(c.to)
+  const cc = parseAddrs(c.cc)
+  const bad = [...to, ...cc].filter((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email))
+  if (bad.length) return note(T.badAddr(bad.map((a) => a.email).join(', ')), true)
+  if (!to.length) return note(T.noTo, true)
+  if (!el || !el.textContent.trim()) return note(T.noText, true)
+  const from = (live().find((a) => a.id === S.acc) || {}).email || ''
+  S.sending = true
+  S.note = ''
+  render()
+  ask('send', { account: S.acc, thread: '', reply: '', to, cc, subject: c.subject.trim(), ...mailBody(el, S.acc) })
+    .then(() => { S.sending = false; discardNew(); note(T.sent(from)); loadList(false, true) })
+    .catch((e) => { S.sending = false; note(e.message, true) })
+}
+
+function discardNew() {
+  S.compose = null
+  S.sigEdit = false
+  S.linkAt = null
+  store('compose', null)
+  delete ED.new
+  saveDraft('new', '')
 }
 
 const KEEP = new Set('P DIV SPAN BR B STRONG I EM U S STRIKE A UL OL LI TABLE THEAD TBODY TFOOT TR TD TH H1 H2 H3 H4 H5 H6 BLOCKQUOTE PRE CODE HR FONT CENTER SUP SUB SMALL BIG CAPTION DL DT DD'.split(' '))
@@ -834,11 +971,17 @@ function navView() {
   const inbox = S.unread[S.acc] || 0
   const others = total(accounts.filter((a) => a.id !== S.acc).map((a) => a.id))
   const labels = S.labels[S.acc] || []
-  return `<div class="nav"><span class="acct" data-act="accmenu"><span>${esc(cur ? cur.email : '')}</span>${others ? `<b class="oth" title="${T.othersUnread}">+${others}</b>` : ''}${IC.down}</span>
+  const wd = (k) => S.w[k] ? ` style="width:${S.w[k]}px"` : ''
+  const lbl = labels.length ? `<div class="lh ${S.lclosed ? 'closed' : ''}" data-act="lfold">${IC.down}${T.labels}</div>${S.lclosed ? '' : labels.map((l) => `<div class="l ${!S.q && S.box === 'label' && S.label === l.name ? 'on' : ''}" data-label="${esc(l.name)}"><span class="dot" style="background:${l.color || tint(l.name)}"></span><span class="name">${esc(l.name)}</span></div>`).join('')}`
+    : S.labelsDone ? '' : `<div class="lh">${T.labels}</div>${[70, 55, 80, 60].map((w) => `<div class="l"><i class="bar" style="width:${w}%"></i></div>`).join('')}`
+  return `<div class="nav"${wd('nav')}><span class="acct" data-act="accmenu"><span>${esc(cur ? cur.email : '')}</span>${others ? `<b class="oth" title="${T.othersUnread}">+${others}</b>` : ''}${IC.down}</span>
     ${S.accMenu ? `<div class="menu">${accounts.map((a) => `<div class="o ${S.acc === a.id ? 'on' : ''}" data-acc="${a.id}">${esc(a.email)}<span class="n">${S.unread[a.id] || ''}</span></div>`).join('')}<hr><div class="o" data-act="add">${T.addAccount}</div></div>` : ''}
+    <button class="primary newm" data-act="new">${IC.pen}${T.newMail}</button>
     ${['inbox', 'important', 'starred', 'sent'].map((b) => `<div class="l ${!S.q && S.box === b ? 'on' : ''}" data-box="${b}">${IC[b]}<span class="name">${T.boxes[b]}</span>${b === 'inbox' && inbox ? `<small>${inbox}</small>` : ''}</div>`).join('')}
-    ${labels.length ? `<div class="lh">${T.labels}</div>${labels.map((l) => `<div class="l ${!S.q && S.box === 'label' && S.label === l.name ? 'on' : ''}" data-label="${esc(l.name)}"><span class="dot" style="background:${l.color || tint(l.name)}"></span><span class="name">${esc(l.name)}</span></div>`).join('')}` : ''}</div>`
+    ${lbl}</div><div class="rz" data-rz="nav"></div>`
 }
+
+const skelRows = (n) => Array.from({ length: n }, (_, i) => `<div class="row sk"><span class="who"><i class="bar" style="width:${35 + (i * 17) % 30}%"></i></span><span class="when"><i class="bar" style="width:34px"></i></span><span class="sub"><i class="bar" style="width:${60 + (i * 23) % 35}%"></i></span></div>`).join('')
 
 function listView() {
   const words = S.typed && S.typed !== S.q ? S.typed.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')) : []
@@ -848,8 +991,9 @@ function listView() {
       <span class="when">${when(t.date)}</span>
       <span class="sub">${esc(t.subject)} <em>— ${esc(t.snippet)}</em></span></div>`).join('')
   const errors = S.errors.map((e) => `<div class="empty" style="color:var(--err-text)">${esc(e.account ? T.failed(e.account, e.error) : e.error)}</div>`).join('')
-  const more = Object.keys(S.more).length ? `<div class="more-row"><button data-act="more" ${S.moreBusy ? 'disabled' : ''}>${S.moreBusy ? '<span class="ring"></span>' : ''}${T.more}</button></div>` : ''
-  return `<div class="mid">${S.loading ? '<div class="lbar"></div>' : ''}<div class="search"><input placeholder="${T.search}" value="${esc(S.typed ?? S.q)}" data-search>${S.sOpen ? sugView() : ''}</div><div class="list">${errors}${rows || (S.loading || errors ? '' : `<div class="empty">${T.noMail}</div>`)}${more}</div></div>`
+  const more = S.moreBusy ? skelRows(3) : Object.keys(S.more).length ? `<div class="more-row"><button data-act="more">${T.more}</button></div>` : ''
+  const skel = S.loading ? skelRows(Math.max(2, 10 - shown.length)) : ''
+  return `<div class="mid"${S.w.mid ? ` style="width:${S.w.mid}px"` : ''}><div class="search"><input placeholder="${T.search}" value="${esc(S.typed ?? S.q)}" data-search>${S.sOpen ? sugView() : ''}</div><div class="list">${errors}${rows}${skel}${rows || S.loading || errors ? '' : `<div class="empty">${T.noMail}</div>`}${more}</div></div><div class="rz" data-rz="mid"></div>`
 }
 
 function banners() {
@@ -866,7 +1010,10 @@ let lastRead = ''
 function render(toBottom) {
   const app = document.getElementById('app')
   const focus = document.activeElement
-  const focused = focus && ['search', 'draft', 'msearch'].find((k) => focus.dataset?.[k] !== undefined)
+  const focused = focus && ['search', 'msearch', 'nto', 'ncc', 'nsub', 'linkurl'].find((k) => focus.dataset?.[k] !== undefined)
+  const edf = focus && focus.classList?.contains('ed') ? focus : null
+  const sel = getSelection()
+  const rg = edf && sel.rangeCount ? (({ startContainer: a, startOffset: b, endContainer: c, endOffset: d }) => [a, b, c, d])(sel.getRangeAt(0)) : null
   const caret = focused ? [focus.selectionStart, focus.selectionEnd] : null
   let discTop = app.querySelector('.disc')?.scrollTop
   let listTop = app.querySelector('.list')?.scrollTop
@@ -878,7 +1025,7 @@ function render(toBottom) {
     wireGuide(app)
     return
   }
-  const read = S.thread ? threadView() : S.opening ? skelThread() : emptyView()
+  const read = S.compose ? newView() : S.thread ? threadView() : S.opening ? skelThread() : emptyView()
   const oldRead = read === lastRead && app.querySelector('.read')
   const papers = new Map([...app.querySelectorAll('[data-paper]')].filter((el) => el.shadowRoot).map((el) => [el.dataset.paper, el]))
   lastRead = read
@@ -887,6 +1034,8 @@ function render(toBottom) {
   S.newRows = null
   if (oldRead) app.querySelector('.read').replaceWith(oldRead)
   else app.querySelectorAll('[data-paper]').forEach((el) => { const old = papers.get(el.dataset.paper); if (old && old.paper === PAPER.get(el.dataset.paper)) el.replaceWith(old) })
+  app.querySelectorAll('[data-ed]').forEach((ph) => { if (ED[ph.dataset.ed]) ph.replaceWith(ED[ph.dataset.ed]) })
+  if (edf && edf.isConnected) { edf.focus(); if (rg) setRange(rg) }
   mountPapers(app)
   fillCids(app)
   app.querySelectorAll('[data-paper]').forEach((el) => el.shadowRoot && fillCids(el.shadowRoot))
@@ -902,6 +1051,17 @@ function render(toBottom) {
   if (list) list.onscroll = keepView
   wire(app)
   keepView()
+}
+
+function setRange([a, b, c, d]) {
+  try {
+    const r = document.createRange()
+    r.setStart(a, b)
+    r.setEnd(c, d)
+    const sel = getSelection()
+    sel.removeAllRanges()
+    sel.addRange(r)
+  } catch {}
 }
 
 const OPS = ['is:unread', 'has:attachment', 'from:', 'to:', 'subject:', 'newer_than:7d', 'is:starred']
@@ -947,7 +1107,7 @@ function skelThread() {
   const mine = live().some((a) => a.email.toLowerCase() === t.last_email)
   return `<div class="th"><div class="tt"><h2>${esc(t.subject)}</h2><div class="labels"><span>${esc(t.email)}</span></div></div></div>
     <div class="disc">${earlier > 0 ? `<div class="earlier"><span class="dots"><i></i><i></i><i></i></span>${T.earlier(earlier)}</div>` : ''}
-      <div class="m ${mine ? 'me' : ''}">${av({ name: t.last_name, email: t.last_email })}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(t.last_name)}</b><span class="tm">${when(t.date, true)}</span></div><div class="pcard"><span class="ring"></span></div></div></div></div>`
+      <div class="m ${mine ? 'me' : ''}">${av({ name: t.last_name, email: t.last_email })}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(t.last_name)}</b><span class="tm">${when(t.date, true)}</span></div><div class="bx skb"><i class="bar" style="width:90%"></i><i class="bar" style="width:75%"></i><i class="bar" style="width:82%"></i><i class="bar" style="width:40%"></i></div></div></div></div>`
 }
 
 function emptyView() {
@@ -1141,13 +1301,59 @@ function wire(app) {
     }
   }
   app.querySelectorAll('[data-sug]').forEach((el) => el.onmousedown = (e) => { e.preventDefault(); pick(suggestions()[+el.dataset.sug]) })
-  const draft = app.querySelector('[data-draft]')
-  if (draft) {
-    const grow = () => { draft.style.height = 'auto'; draft.style.height = draft.scrollHeight + 'px' }
-    grow()
-    draft.oninput = () => { S.draft = draft.value; saveDraft(S.sel, draft.value); grow() }
-    draft.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendReply() }
+  app.querySelectorAll('[data-fmt]').forEach((b) => {
+    b.onmousedown = (e) => e.preventDefault()
+    b.onclick = (e) => {
+      e.stopPropagation()
+      const box = b.closest('.cb')
+      const el = LASTED && box.contains(LASTED) ? LASTED : box.querySelector('.ed')
+      if (document.activeElement !== el) el.focus()
+      if (b.dataset.fmt !== 'createLink') { document.execCommand(b.dataset.fmt); return }
+      const sel = getSelection()
+      const r = sel.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0) : null
+      S.linkAt = { name: el.dataset.name, r: r && [r.startContainer, r.startOffset, r.endContainer, r.endOffset] }
+      render()
+      app.querySelector('[data-linkurl]')?.focus()
+    }
+  })
+  const lu = app.querySelector('[data-linkurl]')
+  if (lu) {
+    lu.onclick = (e) => e.stopPropagation()
+    lu.onkeydown = (e) => {
+      if (e.key === 'Escape') { S.linkAt = null; render(); return }
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      const { name, r } = S.linkAt
+      const el = ED[name]
+      S.linkAt = null
+      let url = lu.value.trim()
+      if (url && !/^(https?:|mailto:)/i.test(url)) url = (url.includes('@') ? 'mailto:' : 'https://') + url
+      if (el && url) {
+        el.focus()
+        if (r) setRange(r)
+        if (getSelection().isCollapsed) document.execCommand('insertHTML', false, `<a href="${esc(url)}">${esc(url)}</a>`)
+        else document.execCommand('createLink', false, url)
+      }
+      render()
+    }
   }
+  const NF = { nto: 'to', ncc: 'cc', nsub: 'subject' }
+  Object.keys(NF).forEach((k) => {
+    const i = app.querySelector(`[data-${k}]`)
+    if (i) i.oninput = () => { S.compose[NF[k]] = i.value; store('compose', S.compose) }
+  })
+  app.querySelectorAll('[data-rz]').forEach((h) => h.onpointerdown = (e) => {
+    e.preventDefault()
+    const col = h.previousElementSibling
+    const k = h.dataset.rz
+    const x0 = e.clientX
+    const w0 = col.offsetWidth
+    const [min, max] = k === 'nav' ? [150, 400] : [240, 760]
+    h.setPointerCapture(e.pointerId)
+    h.classList.add('on')
+    h.onpointermove = (ev) => { S.w[k] = Math.max(min, Math.min(max, w0 + ev.clientX - x0)); col.style.width = S.w[k] + 'px' }
+    h.onpointerup = () => { h.onpointermove = null; h.classList.remove('on'); store('cols', S.w) }
+  })
   app.querySelectorAll('[data-act]').forEach((b) => b.onclick = (e) => {
     e.stopPropagation()
     const a = b.dataset.act
@@ -1175,20 +1381,33 @@ function wire(app) {
       }).catch((err) => note(err.message, true))
     }
     if (a === 'send') sendReply()
+    if (a === 'sendnew') sendNew()
+    if (a === 'new') { S.compose = stored('compose') || { to: '', cc: '', subject: '' }; S.note = ''; S.sigEdit = false; S.linkAt = null; render(); app.querySelector(S.compose.to ? '.compose .ed' : '[data-nto]')?.focus() }
+    if (a === 'discard') { discardNew(); render() }
+    if (a === 'lfold') { S.lclosed = !S.lclosed; store('labelsClosed', S.lclosed || null); render() }
+    if (a === 'sig') { S.sigEdit = !S.sigEdit; render(); if (S.sigEdit) app.querySelector('.sige .ed')?.focus() }
+    if (a === 'sigoff' || a === 'sigsave') {
+      const acc = b.dataset.accSig || (S.compose ? S.acc : S.thread?.account)
+      if (a === 'sigsave' && ED['sig:' + acc]) { const all = sigs(); all[acc] = ED['sig:' + acc].innerHTML; store('sigs', all) }
+      delete ED['sig:' + acc]
+      S.sigEdit = false
+      render()
+    }
   })
 }
 
 function sendReply() {
   const th = S.thread
-  if (!th || S.sending || !S.draft.trim()) return
+  const el = th && ED[key(th)]
+  if (!th || S.sending || !el || !el.textContent.trim()) return
   const { t, to, cc } = recipients(th.email.toLowerCase())
   if (!to.length) return
   S.sending = true
   render()
-  ask('send', { account: th.account, thread: th.id, reply: t.id, to, cc, text: S.draft })
+  ask('send', { account: th.account, thread: th.id, reply: t.id, to, cc, ...mailBody(el, th.account) })
     .then(() => {
       S.sending = false
-      S.draft = ''
+      delete ED[key(th)]
       saveDraft(key(th), '')
       S.note = T.sent(th.email)
       S.noteErr = false
@@ -1387,7 +1606,7 @@ S.ready = true
 render()
 ask('view').then((v) => {
   if (!v || !v.threads) return
-  Object.assign(S, v, { scroll: v.scroll, restored: true, draft: drafts()[v.sel] || '' })
+  Object.assign(S, v, { scroll: v.scroll, restored: true })
 }).catch(() => {}).finally(() => squadron.send({ type: 'ready' }))
 ask('guide').then((g) => {
   if (!g || !g.start) return

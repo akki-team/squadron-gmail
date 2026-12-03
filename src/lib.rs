@@ -799,28 +799,40 @@ fn send_reply(m: &Value) -> Result<(), String> {
     let text = mail::text(&m["text"]);
     let (to, cc) = (addrs(&m["to"]), addrs(&m["cc"]));
     if text.trim().is_empty() || to.is_empty() {
-        return Err("A reply needs a text and at least one recipient.".into());
+        return Err("A mail needs a text and at least one recipient.".into());
     }
-    let original = get(
-        &account_id,
-        &format!(
-            "/messages/{target}?format=metadata&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References"
-        ),
-    )?;
+    let html = mail::text(&m["html"]);
+    let (subject, in_reply_to, references) = if target.is_empty() {
+        (mail::text(&m["subject"]), String::new(), String::new())
+    } else {
+        let original = get(
+            &account_id,
+            &format!(
+                "/messages/{target}?format=metadata&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References"
+            ),
+        )?;
+        (
+            mail::header(&original, "Subject"),
+            mail::header(&original, "Message-ID"),
+            mail::header(&original, "References"),
+        )
+    };
     let raw = mail::raw(&mail::Reply {
         from: &me(&a),
         to: &to,
         cc: &cc,
-        subject: &mail::header(&original, "Subject"),
-        in_reply_to: &mail::header(&original, "Message-ID"),
-        references: &mail::header(&original, "References"),
+        subject: &subject,
+        in_reply_to: &in_reply_to,
+        references: &references,
         text: &text,
+        html: &html,
     });
+    let body = if id.is_empty() { json!({ "raw": raw }) } else { json!({ "raw": raw, "threadId": id }) };
     google::call(
         &account_id,
         "POST",
         "/messages/send",
-        Some(json!({ "raw": raw, "threadId": id })),
+        Some(body),
     )?;
     Ok(())
 }
@@ -927,6 +939,11 @@ fn panel(m: Value) {
             json!({})
         }),
         "send" => send_reply(&m).map(|_| json!({})),
+        "signature" => get(&mail::text(&m["account"]), "/settings/sendAs").map(|d| {
+            let all = d["sendAs"].as_array().cloned().unwrap_or_default();
+            let main = all.iter().find(|x| x["isPrimary"].as_bool() == Some(true)).or(all.first()).cloned().unwrap_or_default();
+            json!({ "html": main["signature"] })
+        }),
         "agents" => Ok(json!({ "agents": agents(), "links": links() })),
         "agent" => agent_action(&m).map(|done| json!({ "done": done, "linked": linked_to(&mail::text(&m["account"]), &mail::text(&m["thread"])) })),
         "signin" => {
