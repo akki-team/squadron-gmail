@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 0.1.6 · 2026-12-03
+
+- Écrire un nouveau mail depuis le bouton Nouveau message
+- Mettre en forme les réponses et les nouveaux mails : gras, italique, souligné, listes, liens
+- Ajouter une signature à ses mails, reprise de Gmail au départ et modifiable pour chaque compte
+- Replier les libellés, le panneau s'en souvient
+- Tirer le bord de la navigation ou de la liste pour changer sa largeur
+- Les listes, mails, libellés et miniatures d'images en cours de chargement s'affichent en squelette au lieu d'un indicateur rotatif
+
 ## 0.1.5 · 2026-12-03
 
 - Le sélecteur de compte ne disparaît plus quand le compte a beaucoup de libellés

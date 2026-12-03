@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6 · 2026-12-03
+
+- Write a new mail from the New mail button
+- Format replies and new mails: bold, italic, underline, lists, links
+- Add a signature to your mails, taken from Gmail at first and editable for each account
+- Fold the labels, the panel remembers it
+- Drag the edge of the nav or of the list to resize it
+- Loading lists, mails, labels and image thumbnails show placeholders instead of a spinner
+
 ## 0.1.5 · 2026-12-03
 
 - The account switcher no longer disappears when the account has many labels
