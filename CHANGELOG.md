@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 · 2026-12-03
+
+- Fold the signature under the editor by default; one click shows it
+
 ## 0.2.0 · 2026-12-03
 
 - Resize the reply editor by dragging the line above it; the height is kept
