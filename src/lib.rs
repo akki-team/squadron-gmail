@@ -611,7 +611,11 @@ fn poll() {
     for a in live() {
         let ids = arrivals(&a);
         fresh += ids.len();
-        if ids.is_empty() || !option("notify") {
+        if ids.is_empty() {
+            continue;
+        }
+        list(&json!({ "account": a.id, "box": "inbox" }));
+        if !option("notify") {
             continue;
         }
         if ids.len() > 3 {

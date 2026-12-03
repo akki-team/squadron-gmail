@@ -361,11 +361,11 @@ squadron.on((msg) => {
 
 function refresh(quiet) {
   if (!live().length) { S.threads = []; render(); return }
+  loadList(false, quiet)
   ask('labels').then((d) => { S.labels = d.labels; S.unread = d.unread }).catch(() => {}).finally(() => { S.labelsDone = true; render() })
   const th = S.restored && S.thread
   if (th) ask('thread', { account: th.account, thread: th.id }).then((d) => { if (S.thread && S.thread.id === d.id) { S.thread = d; render() } }).catch(() => {})
   else if (S.restored && S.sel) { const t = S.threads.find((x) => key(x) === S.sel); if (t) open(t) }
-  loadList(false, quiet)
   S.restored = false
 }
 
@@ -422,7 +422,7 @@ function loadList(more, quiet) {
   const same = () => S.acc === keep.acc && S.box === keep.box && S.label === keep.label && S.q === keep.q
   const p = more ? nextPage(true) : ask('list', { ...keep, stream: !quiet })
   p.then((d) => {
-      if (more && !same()) return
+      if (!same()) return
       const seen = new Set(S.threads.map(key))
       const fresh = new Set(d.threads.map(key))
       const last = Math.max(...S.threads.map((t, i) => fresh.has(key(t)) ? i : -1))
@@ -435,7 +435,7 @@ function loadList(more, quiet) {
       if (!more) prefetch()
       if (Object.keys(S.more).length) nextPage().catch(() => {})
     })
-    .catch((e) => { S.loading = false; S.errors = [{ account: '', error: e.message }]; render() })
+    .catch((e) => { if (!same()) return; S.loading = false; S.errors = [{ account: '', error: e.message }]; render() })
     .finally(() => { if (more) { S.moreBusy = false; render() } })
 }
 
