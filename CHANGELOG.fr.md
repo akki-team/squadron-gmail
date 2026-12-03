@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.1.2 · 2026-12-03
+
+- `gmail_attachment` donne aux agents les images et les PDF, joints à son résultat, et enregistre les autres fichiers à un chemin qu'ils peuvent lire
+- Les couleurs des projets dans le menu Lancer un agent
+
 ## 0.1.1 · 2026-12-02
 
 - Supprimer un fil n'échoue plus avec « Gmail answered 411. »
