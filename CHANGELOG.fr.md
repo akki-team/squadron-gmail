@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.1.10 · 2026-12-03
+
+- Afficher les mails du bon compte quand on change de compte pendant un chargement
+- Charger un nouveau mail avant sa notification, pour qu'il soit dans la liste à l'ouverture
+
 ## 0.1.9 · 2026-12-03
 
 - Afficher les sous-libellés sous leur libellé parent, et les replier avec la flèche à côté

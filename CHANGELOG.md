@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10 · 2026-12-03
+
+- Show the right account's mails when you switch account while a list is loading
+- Load a new mail before its notification, so it is in the list when you open Gmail
+
 ## 0.1.9 · 2026-12-03
 
 - Show sub-labels under their parent label, and fold them away with the arrow next to it
