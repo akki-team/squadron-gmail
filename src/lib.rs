@@ -685,27 +685,27 @@ fn list(m: &Value) -> Value {
 }
 
 fn labels() -> Value {
-    let (mut names, mut unread) = (BTreeMap::<String, String>::new(), serde_json::Map::new());
+    let (mut labels, mut unread) = (serde_json::Map::new(), serde_json::Map::new());
     for a in live() {
         let mut ids = BTreeMap::new();
         let Ok(v) = get_many(&a.id, &["/labels".to_string(), "/labels/INBOX".to_string()]) else {
             continue;
         };
-        for l in v[0]["labels"]
+        let mut mine: Vec<Value> = v[0]["labels"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(|l| l["type"] == "user")
-        {
-            let name = mail::text(&l["name"]);
-            ids.insert(name.clone(), mail::text(&l["id"]));
-            names
-                .entry(name)
-                .or_insert_with(|| mail::text(&l["color"]["backgroundColor"]));
-        }
+            .map(|l| {
+                ids.insert(mail::text(&l["name"]), mail::text(&l["id"]));
+                json!({ "name": mail::text(&l["name"]), "color": mail::text(&l["color"]["backgroundColor"]) })
+            })
+            .collect();
+        mine.sort_by_key(|l| mail::text(&l["name"]));
         if !v[0].is_null() {
             save(&format!("labels:{}", a.id), &ids);
         }
+        labels.insert(a.id.clone(), json!(mine));
         if !v[1].is_null() {
             unread.insert(
                 a.id.clone(),
@@ -713,10 +713,6 @@ fn labels() -> Value {
             );
         }
     }
-    let labels: Vec<Value> = names
-        .into_iter()
-        .map(|(name, color)| json!({ "name": name, "color": color }))
-        .collect();
     json!({ "labels": labels, "unread": unread })
 }
 

@@ -3,7 +3,7 @@ const lang = fr ? 'fr' : 'en'
 
 const T = fr
   ? {
-      allAccounts: 'Tous les comptes',
+      othersUnread: 'Non-lus dans tes autres comptes',
       addAccount: '+ Ajouter un compte…',
       boxes: { inbox: 'Boîte de réception', important: 'Importants', starred: 'Suivis', sent: 'Envoyés' },
       labels: 'Libellés',
@@ -92,7 +92,7 @@ const T = fr
       failed: (who, e) => `${who} : ${e}`
     }
   : {
-      allAccounts: 'All accounts',
+      othersUnread: 'Unread in your other accounts',
       addAccount: '+ Add an account…',
       boxes: { inbox: 'Inbox', important: 'Important', starred: 'Starred', sent: 'Sent' },
       labels: 'Labels',
@@ -243,7 +243,7 @@ function ask(type, payload = {}, wait = 170000) {
 
 const S = {
   accounts: [], acc: '', box: 'inbox', label: '', q: '', threads: [], more: {}, errors: [], loading: false,
-  labels: [], unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', draft: '',
+  labels: {}, unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', draft: '',
   photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false
 }
 const live = () => S.accounts.filter((a) => a.status === 'ok')
@@ -262,9 +262,11 @@ squadron.on((msg) => {
     const before = live().map((a) => a.id).join()
     S.accounts = msg.accounts
     if (G.start) runChecks()
-    if (S.acc && !live().some((a) => a.id === S.acc)) S.acc = ''
+    const was = S.acc
+    if (!live().some((a) => a.id === S.acc)) S.acc = live()[0]?.id || ''
     render()
     if (live().map((a) => a.id).join() !== before) refresh(S.restored)
+    else if (S.acc !== was) loadList()
   }
   if (msg.type === 'changed') refresh(true)
   if (msg.type === 'rows' && msg.rid === S.listRid && S.loading) {
@@ -826,19 +828,20 @@ function navView() {
   const accounts = live()
   const cur = accounts.find((a) => a.id === S.acc)
   const total = (ids) => ids.reduce((n, id) => n + (S.unread[id] || 0), 0)
-  const inbox = total(S.acc ? [S.acc] : accounts.map((a) => a.id))
-  return `<div class="nav"><span class="acct" data-act="accmenu"><span>${esc(cur ? cur.email : T.allAccounts)}</span>${IC.down}</span>
-    ${S.accMenu ? `<div class="menu"><div class="o ${S.acc ? '' : 'on'}" data-acc="">${T.allAccounts}<span class="n">${total(accounts.map((a) => a.id)) || ''}</span></div>${accounts.map((a) => `<div class="o ${S.acc === a.id ? 'on' : ''}" data-acc="${a.id}">${esc(a.email)}<span class="n">${S.unread[a.id] || ''}</span></div>`).join('')}<hr><div class="o" data-act="add">${T.addAccount}</div></div>` : ''}
+  const inbox = S.unread[S.acc] || 0
+  const others = total(accounts.filter((a) => a.id !== S.acc).map((a) => a.id))
+  const labels = S.labels[S.acc] || []
+  return `<div class="nav"><span class="acct" data-act="accmenu"><span>${esc(cur ? cur.email : '')}</span>${others ? `<b class="oth" title="${T.othersUnread}">+${others}</b>` : ''}${IC.down}</span>
+    ${S.accMenu ? `<div class="menu">${accounts.map((a) => `<div class="o ${S.acc === a.id ? 'on' : ''}" data-acc="${a.id}">${esc(a.email)}<span class="n">${S.unread[a.id] || ''}</span></div>`).join('')}<hr><div class="o" data-act="add">${T.addAccount}</div></div>` : ''}
     ${['inbox', 'important', 'starred', 'sent'].map((b) => `<div class="l ${!S.q && S.box === b ? 'on' : ''}" data-box="${b}">${IC[b]}<span class="name">${T.boxes[b]}</span>${b === 'inbox' && inbox ? `<small>${inbox}</small>` : ''}</div>`).join('')}
-    ${S.labels.length ? `<div class="lh">${T.labels}</div>${S.labels.map((l) => `<div class="l ${!S.q && S.box === 'label' && S.label === l.name ? 'on' : ''}" data-label="${esc(l.name)}"><span class="dot" style="background:${l.color || tint(l.name)}"></span><span class="name">${esc(l.name)}</span></div>`).join('')}` : ''}</div>`
+    ${labels.length ? `<div class="lh">${T.labels}</div>${labels.map((l) => `<div class="l ${!S.q && S.box === 'label' && S.label === l.name ? 'on' : ''}" data-label="${esc(l.name)}"><span class="dot" style="background:${l.color || tint(l.name)}"></span><span class="name">${esc(l.name)}</span></div>`).join('')}` : ''}</div>`
 }
 
 function listView() {
-  const many = live().length > 1 && !S.acc
   const words = S.typed && S.typed !== S.q ? S.typed.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')) : []
   const shown = words.length ? S.threads.filter((t) => words.every((w) => `${t.from} ${t.subject} ${t.snippet}`.toLowerCase().includes(w))) : S.threads
   const rows = shown.map((t) => `<div class="row ${t.unread ? 'unread' : ''} ${S.sel === key(t) ? 'sel' : ''} ${S.newRows?.has(key(t)) ? 'in' : ''}" ${S.newRows?.has(key(t)) ? `style="animation-delay:${S.newRows.get(key(t)) * 35}ms"` : ''} data-key="${key(t)}">
-      <span class="who"><span class="nm">${esc(t.from)}</span>${t.count > 1 ? `<span class="c">${t.count}</span>` : ''}${t.important ? `<span class="imp" title="${T.boxes.important}"><svg viewBox="0 0 12 10"><path d="M0 0h8l4 5-4 5H0l3-5z"/></svg></span>` : ''}${many ? `<span class="acc">· ${esc(t.email.split('@')[0])}</span>` : ''}</span>
+      <span class="who"><span class="nm">${esc(t.from)}</span>${t.count > 1 ? `<span class="c">${t.count}</span>` : ''}${t.important ? `<span class="imp" title="${T.boxes.important}"><svg viewBox="0 0 12 10"><path d="M0 0h8l4 5-4 5H0l3-5z"/></svg></span>` : ''}</span>
       <span class="when">${when(t.date)}</span>
       <span class="sub">${esc(t.subject)} <em>— ${esc(t.snippet)}</em></span></div>`).join('')
   const errors = S.errors.map((e) => `<div class="empty" style="color:var(--err-text)">${esc(e.account ? T.failed(e.account, e.error) : e.error)}</div>`).join('')
@@ -947,8 +950,7 @@ function skelThread() {
 function emptyView() {
   const note = S.note ? `<small class="nt ${S.noteErr ? 'err' : ''}">${esc(S.note)}</small>` : ''
   if (!S.threads.length) return `<div class="idle">${S.loading ? '' : `<span class="okc">${CHECK}</span><b>${T.nothing}</b>`}${note}</div>`
-  const ids = S.acc ? [S.acc] : live().map((a) => a.id)
-  const n = ids.reduce((sum, id) => sum + (S.unread[id] || 0), 0)
+  const n = S.unread[S.acc] || 0
   const unread = S.threads.filter((t) => t.unread).slice(0, 3)
   const list = unread.length ? unread : S.threads.slice(0, 3)
   const head = n ? `<span class="big">${n}</span><small>${T.unreadIn}</small>` : `<span class="okc">${CHECK}</span><b>${T.allRead}</b>`
@@ -962,9 +964,10 @@ function ctxView() {
   const y = Math.max(8, Math.min(S.ctx.y, innerHeight - 300))
   const o = (how, icon, label, cls = '') => `<div class="o ${cls}" data-ctx="${how}">${icon}<span>${label}</span></div>`
   if (S.ctx.sub) {
-    const names = S.labels.map((l) => l.name)
+    const labels = S.labels[t.account] || []
+    const names = labels.map((l) => l.name)
     return `<div class="menu ctx" style="left:${x}px;top:${y}px"><div class="pt"><span data-ctx="sub">${IC.back}</span>${T.ctx.move}</div>
-      ${names.length ? names.map((n) => `<div class="o" data-ctx="move" data-label="${esc(n)}"><span class="dot" style="background:${(S.labels.find((l) => l.name === n) || {}).color || 'var(--surface-3)'}"></span><span>${esc(n)}</span></div>`).join('') : `<div class="note">${T.ctx.noLabels}</div>`}</div>`
+      ${names.length ? names.map((n) => `<div class="o" data-ctx="move" data-label="${esc(n)}"><span class="dot" style="background:${(labels.find((l) => l.name === n) || {}).color || 'var(--surface-3)'}"></span><span>${esc(n)}</span></div>`).join('') : `<div class="note">${T.ctx.noLabels}</div>`}</div>`
   }
   return `<div class="menu ctx" style="left:${x}px;top:${y}px">
     ${o('open', IC.ext, T.ctx.open)}
