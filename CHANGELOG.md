@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 · 2026-12-03
+
+- The reply box grows with its text
+- The reply draft and the open mail are kept when you leave the Gmail panel and come back
+
 ## 0.1.3 · 2026-12-03
 
 - Each account is its own mailbox: no more merged All accounts, the labels are those of the account, and the account switcher shows the unread mails of the others
