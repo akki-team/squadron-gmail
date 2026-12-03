@@ -830,12 +830,22 @@ fn send_reply(m: &Value) -> Result<(), String> {
 }
 
 fn agents() -> Vec<Value> {
+    let colors: BTreeMap<String, String> = host::projects()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|p| Some((p.id, p.color?)))
+        .collect();
+    let color: BTreeMap<String, String> = host::all_agents()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|a| Some((a.id, colors.get(&a.project)?.clone())))
+        .collect();
     host::agents()
         .unwrap_or_default()
         .into_iter()
         .map(|s| {
             let project = s.agent.project.rsplit(['/', '\\']).find(|p| !p.is_empty()).unwrap_or_default().to_string();
-            json!({ "id": s.agent.id, "name": s.agent.name, "project": project, "dir": s.agent.project, "status": s.status, "shown": s.shown, "pinned": s.pinned })
+            json!({ "id": s.agent.id, "name": s.agent.name, "project": project, "dir": s.agent.project, "status": s.status, "shown": s.shown, "pinned": s.pinned, "color": color.get(&s.agent.id) })
         })
         .collect()
 }

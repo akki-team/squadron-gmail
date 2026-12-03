@@ -13,7 +13,8 @@
   "wasm": "target/wasm32-wasip2/release/gmail.wasm",
   "permissions": {
     "network": ["accounts.google.com", "oauth2.googleapis.com", "gmail.googleapis.com", "people.googleapis.com", "lh3.googleusercontent.com"],
-    "agents": ["read", "activity", "show"]
+    "agents": ["read", "activity", "show"],
+    "projects": ["read"]
   },
   "contributes": {
     "items": [

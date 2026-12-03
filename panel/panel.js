@@ -805,7 +805,7 @@ function suggest(th, projects) {
 function launchView(th) {
   const projects = projectsOf().sort((a, b) => a.project.localeCompare(b.project))
   const q = (S.mq || '').trim().toLowerCase()
-  const row = (p, why) => `<div class="o pj" data-pick="${p.id}"><span class="pjd">${IC.folder}</span><span>${esc(p.project)}${why ? `<small>${esc(why)}</small>` : ''}</span><em>${T.agentsIn(p.n)}</em></div>`
+  const row = (p, why) => `<div class="o pj" data-pick="${p.id}"><span class="pjd"${p.color ? ` style="color:${p.color}"` : ''}>${IC.folder}</span><span>${esc(p.project)}${why ? `<small>${esc(why)}</small>` : ''}</span><em>${T.agentsIn(p.n)}</em></div>`
   const head = `<div class="pt"><span data-menu="root">${IC.back}</span>${T.launchIn}</div><div class="msearch">${IC.search}<input data-msearch placeholder="${T.findProject}" value="${esc(S.mq || '')}"></div>`
   let body
   if (q) {
