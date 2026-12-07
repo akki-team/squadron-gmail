@@ -125,6 +125,9 @@ img.av { object-fit: cover; background: var(--surface-3); }
 .m .mh b { font-size: 13px; font-weight: 600; color: var(--text-strong); }
 .m .tm { font: 11.5px var(--mono); }
 .m .meta { overflow: hidden; text-overflow: ellipsis; }
+.m .mfwd { align-self: center; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--text-dim); font: 500 11.5px var(--sans); cursor: pointer; }
+.m .mfwd:hover { background: var(--surface-3); color: var(--text-strong); }
+.m .mfwd svg { width: 13px; height: 13px; }
 .rref { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .rref:hover { color: var(--text-muted); }
 .m .bx { padding: 9px 13px; border-radius: 3px 10px 10px 10px; background: var(--surface-2); }
