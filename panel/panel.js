@@ -68,6 +68,7 @@ const T = fr
       writeFwd: 'Ajouter un message (facultatif)…',
       replyAll: 'Répondre à tous',
       to: 'À',
+      from: 'De',
       answersMail: (who, at) => `· répond au mail de ${who} de ${at}`,
       yourMail: (at) => `· répond à votre mail de ${at}`,
       write: 'Écrire une réponse…',
@@ -179,6 +180,7 @@ const T = fr
       writeFwd: 'Add a message (optional)…',
       replyAll: 'Reply all',
       to: 'To',
+      from: 'From',
       answersMail: (who, at) => `· answers ${who}'s mail of ${at}`,
       yourMail: (at) => `· answers your mail of ${at}`,
       write: 'Write a reply…',
@@ -473,6 +475,7 @@ function open(t) {
   S.quotes = {}
   S.toAll = false
   S.fwdTo = ''
+  S.fwdOpen = false
   S.ac = null
   if (S.mode === 'fwd') S.mode = 'all'
   if (CLEAN.size > 300) { CLEAN.clear(); PAPER.clear() }
@@ -576,10 +579,13 @@ function bodyOf(m, url) {
 
 function fwdPreview(m, url) {
   const full = (a) => esc(a.name ? `${a.name} <${a.email}>` : a.email)
-  const rows = [['From', full(m.from)], ['Date', esc(m.date_text)], ['Subject', esc(m.subject)], ['To', m.to.map(full).join(', ')]]
+  const n = m.attachments.length
+  const row = `<button class="fwr ${S.fwdOpen ? '' : 'closed'}" data-act="fwdx">${IC.down}${IC.fwd}<span class="fws"><b>${esc(label(m.from))}</b> · ${esc(m.subject)} · ${when(m.date)}</span><span class="grow"></span>${n ? `${IC.clip}${n}` : ''}</button>`
+  if (!S.fwdOpen) return row
+  const rows = [[T.from, full(m.from)], ['Date', esc(m.date_text)], [T.to, m.to.map(full).join(', ')]]
   if (m.cc.length) rows.push(['Cc', m.cc.map(full).join(', ')])
   const atts = m.attachments.map((a) => `<span class="chip">${IC.clip}${esc(a.name)} · ${size(a.size)}</span>`).join('')
-  return `<div class="fwdp"><div class="fwdh">---------- Forwarded message ---------<br>${rows.map(([k, v]) => `${k}: ${v}`).join('<br>')}</div>${bodyOf(m, url).body}${m.text && m.quote ? `<div class="qtx">${esc(m.quote)}</div>` : ''}${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
+  return `${row}<div class="fwdp"><div class="fwm">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>${bodyOf(m, url).body}${m.text && m.quote ? `<div class="qtx">${esc(m.quote)}</div>` : ''}${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
 }
 
 function threadView() {
@@ -1584,6 +1590,7 @@ function wire(app) {
     if (a === 'discard') { discardNew(); render() }
     if (a === 'lfold') { S.lclosed = !S.lclosed; store('labelsClosed', S.lclosed || null); render() }
     if (a === 'sigx') { S.sigOpen = !S.sigOpen; render() }
+    if (a === 'fwdx') { S.fwdOpen = !S.fwdOpen; render() }
     if (a === 'sig') { S.sigEdit = !S.sigEdit; render(); if (S.sigEdit) app.querySelector('.sige .ed')?.focus() }
     if (a === 'sigoff' || a === 'sigsave') {
       const acc = b.dataset.accSig || (S.compose ? S.acc : S.thread?.account)
@@ -1615,6 +1622,7 @@ function sendForward() {
       delete ED[name]
       saveDraft(name, '')
       S.fwdTo = ''
+      S.fwdOpen = false
       S.mode = 'all'
       note(T.sent(th.email))
       loadList(false, true)
