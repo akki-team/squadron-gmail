@@ -565,6 +565,23 @@ function bands(mails) {
   return out
 }
 
+function bodyOf(m, url) {
+  const h = (m.html || '').trim() ? cleaned(m.id, m.html, m.attachments) : (m.html_quote || '').trim() && !m.text ? cleaned(m.id, m.html_quote, m.attachments) : null
+  const shown = h && !h.empty
+  if (shown && h.rich) PAPER.set(m.id, h)
+  const imgs = shown && h.hidden ? `<div class="ximgs">${T.imagesHidden(h.hidden)} · <a href="${esc(url)}" target="_blank">${T.openGmail}</a></div>` : ''
+  const body = !shown ? `<div class="tx">${esc(m.text || m.quote)}</div>` : h.rich ? `<div class="paper" data-paper="${m.id}"></div>${imgs}` : `<div class="tx html">${h.html}</div>${imgs}`
+  return { body, rich: shown && h.rich }
+}
+
+function fwdPreview(m, url) {
+  const full = (a) => esc(a.name ? `${a.name} <${a.email}>` : a.email)
+  const rows = [['From', full(m.from)], ['Date', esc(m.date_text)], ['Subject', esc(m.subject)], ['To', m.to.map(full).join(', ')]]
+  if (m.cc.length) rows.push(['Cc', m.cc.map(full).join(', ')])
+  const atts = m.attachments.map((a) => `<span class="chip">${IC.clip}${esc(a.name)} · ${size(a.size)}</span>`).join('')
+  return `<div class="fwdp"><div class="fwdh">---------- Forwarded message ---------<br>${rows.map(([k, v]) => `${k}: ${v}`).join('<br>')}</div>${bodyOf(m, url).body}${m.text && m.quote ? `<div class="qtx">${esc(m.quote)}</div>` : ''}${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
+}
+
 function threadView() {
   const th = S.thread
   const me = th.email.toLowerCase()
@@ -597,12 +614,8 @@ function threadView() {
     if (q && q.rich) PAPER.set(m.id + ':q', q)
     const qbody = !q || q.empty ? `<div class="qtx">${esc(m.quote)}</div>` : q.rich ? `<div class="qtx"><div class="paper" data-paper="${m.id}:q"></div></div>` : `<div class="qtx html">${q.html}</div>`
     const quote = m.quote ? `<button class="qb ${S.quotes[m.id] ? 'on' : ''}" data-q="${m.id}" title="${T.quoted}">•••</button>${S.quotes[m.id] ? qbody : ''}` : ''
-    const h = (m.html || '').trim() ? cleaned(m.id, m.html, m.attachments) : (m.html_quote || '').trim() && !m.text ? cleaned(m.id, m.html_quote, m.attachments) : null
-    const shown = h && !h.empty
-    if (shown && h.rich) PAPER.set(m.id, h)
-    const imgs = shown && h.hidden ? `<div class="ximgs">${T.imagesHidden(h.hidden)} · <a href="${esc(th.url)}" target="_blank">${T.openGmail}</a></div>` : ''
-    const body = !shown ? `<div class="tx">${esc(m.text || m.quote)}</div>` : h.rich ? `<div class="paper" data-paper="${m.id}"></div>${imgs}` : `<div class="tx html">${h.html}</div>${imgs}`
-    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div><div class="bx ${shown && h.rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
+    const { body, rich } = bodyOf(m, th.url)
+    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div><div class="bx ${rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
   }
   const groups = bands(th.mails)
   const bandLabel = (b) => {
@@ -657,7 +670,7 @@ function composeView(me, nameOf) {
   const modes = `<span class="rtg">${[['reply', T.reply], ['all', T.replyAll], ['fwd', T.forward]].map(([m, l]) => `<button class="${S.mode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('')}</span>`
   if (S.mode === 'fwd') {
     return `<div class="compose"${edh}><div class="to">${modes}${T.to} <span class="acw"><input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off">${acHtml('fto')}</span> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
-    ${editorBox(key(S.thread) + ':fwd', 'reply', S.thread.account, T.writeFwd, `<button class="primary" data-act="send" ${S.sending || !S.fwdTo.trim() ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}</div>`
+    ${editorBox(key(S.thread) + ':fwd', 'reply', S.thread.account, T.writeFwd, `<button class="primary" data-act="send" ${S.sending || !S.fwdTo.trim() ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}${fwdPreview(t, S.thread.url)}</div>`
   }
   return `<div class="compose"${edh}><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
     ${editorBox(key(S.thread), 'reply', S.thread.account, T.write, `<button class="primary" data-act="send" ${S.sending || !to.length ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}
