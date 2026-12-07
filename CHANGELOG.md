@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 · 2026-12-07
+
+- Open a mail at its top instead of the bottom of the thread
+
 ## 0.5.0 · 2026-12-07
 
 - See the mail you are forwarding in a folded row under the editor, one click shows its sender, recipients, text and attachments
