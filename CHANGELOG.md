@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 · 2026-12-07
+
+- See the mail you are forwarding in a folded row under the editor, one click shows its sender, recipients, text and attachments
+
 ## 0.4.0 · 2026-12-07
 
 - Forward any mail of a thread with the Forward button on that mail
