@@ -602,7 +602,7 @@ function threadView() {
     if (shown && h.rich) PAPER.set(m.id, h)
     const imgs = shown && h.hidden ? `<div class="ximgs">${T.imagesHidden(h.hidden)} · <a href="${esc(th.url)}" target="_blank">${T.openGmail}</a></div>` : ''
     const body = !shown ? `<div class="tx">${esc(m.text || m.quote)}</div>` : h.rich ? `<div class="paper" data-paper="${m.id}"></div>${imgs}` : `<div class="tx html">${h.html}</div>${imgs}`
-    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}">${IC.fwd}${T.forward}</button></div><div class="bx ${shown && h.rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
+    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div><div class="bx ${shown && h.rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
   }
   const groups = bands(th.mails)
   const bandLabel = (b) => {
