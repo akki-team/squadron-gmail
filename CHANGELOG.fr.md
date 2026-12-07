@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.5.1 · 2026-12-07
+
+- Ouvrir un mail à son début au lieu du bas du fil
+
 ## 0.5.0 · 2026-12-07
 
 - Voir le mail que vous transférez dans une ligne repliée sous l'éditeur, un clic affiche son expéditeur, ses destinataires, son texte et ses pièces jointes
