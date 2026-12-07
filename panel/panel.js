@@ -1197,7 +1197,9 @@ function render(toBottom) {
   fillCids(app)
   app.querySelectorAll('[data-paper]').forEach((el) => el.shadowRoot && fillCids(el.shadowRoot))
   const disc = app.querySelector('.disc')
-  if (disc) disc.scrollTop = toBottom || discTop == null ? disc.scrollHeight : discTop
+  const top = toBottom && disc?.querySelector('.m.sel')
+  if (top) disc.scrollTop += top.getBoundingClientRect().top - disc.getBoundingClientRect().top - parseFloat(getComputedStyle(disc).paddingTop)
+  else if (disc) disc.scrollTop = toBottom || discTop == null ? disc.scrollHeight : discTop
   const list = app.querySelector('.list')
   if (list && listTop != null) list.scrollTop = listTop
   if (focused) {
