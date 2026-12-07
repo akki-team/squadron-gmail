@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 · 2026-12-07
+
+- Forward any mail of a thread with the Forward button on that mail
+
 ## 0.3.0 · 2026-12-03
 
 - Fold the signature under the editor by default; one click shows it

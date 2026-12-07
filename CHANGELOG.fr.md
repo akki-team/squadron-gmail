@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.4.0 · 2026-12-07
+
+- Transférer n'importe quel mail d'un fil avec le bouton Transférer de ce mail
+
 ## 0.3.0 · 2026-12-03
 
 - La signature est repliée par défaut sous l'éditeur ; un clic l'affiche

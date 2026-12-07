@@ -243,6 +243,7 @@ const IC = {
   starred: svg('<path d="m8 2.2 1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4-2.9-2.8 4-.6z"/>', 1.4),
   sent: svg('<path d="M2 8 14 2.5 10.5 14 8 9z"/><path d="m8 9 6-6.5"/>'),
   send: svg('<path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/>', 1.6),
+  fwd: svg('<path d="M9.5 3.5 13.5 7.5 9.5 11.5"/><path d="M13.5 7.5H7a4 4 0 0 0-4 4v1"/>'),
   dl: svg('<path d="M8 2.5v7.5M4.5 6.5 8 10l3.5-3.5M3 13h10"/>'),
   ext: svg('<path d="M9 3h4v4M13 3 7.5 8.5"/><path d="M11 9.5V13H3V5h3.5"/>'),
   label: svg('<path d="M2.5 3.5h7l4 4.5-4 4.5h-7z"/>'),
@@ -601,7 +602,7 @@ function threadView() {
     if (shown && h.rich) PAPER.set(m.id, h)
     const imgs = shown && h.hidden ? `<div class="ximgs">${T.imagesHidden(h.hidden)} · <a href="${esc(th.url)}" target="_blank">${T.openGmail}</a></div>` : ''
     const body = !shown ? `<div class="tx">${esc(m.text || m.quote)}</div>` : h.rich ? `<div class="paper" data-paper="${m.id}"></div>${imgs}` : `<div class="tx html">${h.html}</div>${imgs}`
-    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}</div><div class="bx ${shown && h.rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
+    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div><div class="bx ${shown && h.rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
   }
   const groups = bands(th.mails)
   const bandLabel = (b) => {
@@ -1437,6 +1438,7 @@ function wire(app) {
   app.querySelectorAll('[data-signin]').forEach((b) => b.onclick = () => ask('signin', { account: b.dataset.signin }).catch((e) => note(e.message, true)))
   app.querySelectorAll('[data-settings]').forEach((b) => b.onclick = () => ask('settings', { account: b.dataset.settings }).catch(() => {}))
   app.querySelectorAll('[data-q]').forEach((q) => q.onclick = (e) => { e.stopPropagation(); S.quotes[q.dataset.q] = !S.quotes[q.dataset.q]; render() })
+  app.querySelectorAll('[data-fwd]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); S.target = b.dataset.fwd; S.mode = 'fwd'; render(); app.querySelector('[data-fto]')?.focus() })
   app.querySelectorAll('.disc [data-id]').forEach((m) => m.onclick = () => { S.target = m.dataset.id; render() })
   app.querySelectorAll('[data-ref]').forEach((r) => r.onclick = (e) => {
     e.stopPropagation()
