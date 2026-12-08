@@ -1,8 +1,8 @@
 {
   "id": "gmail",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "api": 1,
-  "squadron": ">=0.74.0",
+  "squadron": ">=0.84.0",
   "name": { "en": "Gmail", "fr": "Gmail" },
   "description": {
     "en": "Your mailbox next to your agents: read and answer your mails, count the unread in the Overview, and hand a thread to an agent",
@@ -64,16 +64,6 @@
     },
     "settings": {
       "options": [
-        {
-          "id": "overview",
-          "label": { "en": "Count in the Overview", "fr": "Compter dans l'Overview" },
-          "hint": {
-            "en": "Unread mail in Inbox waits for you: a row at the top of the Overview and a copper count. Off: a plain count on the Extensions button only.",
-            "fr": "Les mails non lus de la boîte de réception vous attendent : une ligne en haut de l'Overview et un compteur cuivré. Désactivé : un simple compteur sur le bouton Extensions."
-          },
-          "kind": "toggle",
-          "default": true
-        },
         {
           "id": "notify",
           "label": { "en": "Notify on new mail", "fr": "Notifier les nouveaux mails" },

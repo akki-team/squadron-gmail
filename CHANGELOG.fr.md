@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.6.0 · 2026-12-08
+
+- Choisir si les non-lus s’affichent dans l’Overview dans la section « Où elle s’affiche » de Squadron, qui remplace « Compter dans l’Overview » : un ancien choix désactivé n’est pas repris
+- Nécessite Squadron 0.84.0 ou plus récent
+
 ## 0.5.1 · 2026-12-07
 
 - Ouvrir un mail à son début au lieu du bas du fil

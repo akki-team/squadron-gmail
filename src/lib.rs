@@ -540,18 +540,13 @@ fn counts() {
 
 fn apply() {
     let (total, detail): (u64, String) = state("counts");
-    if option("overview") {
-        let _ = host::set_waiting(
-            ITEM,
-            total as u32,
-            (!detail.is_empty()).then_some(detail.as_str()),
-            None,
-        );
-        host::set_badge(ITEM, None);
-    } else {
-        let _ = host::set_waiting(ITEM, 0, None, None);
-        host::set_badge(ITEM, (total > 0).then(|| total.to_string()).as_deref());
-    }
+    let _ = host::set_waiting(
+        ITEM,
+        total as u32,
+        (!detail.is_empty()).then_some(detail.as_str()),
+        None,
+    );
+    host::set_badge(ITEM, None);
 }
 
 fn arrivals(account: &Account) -> Vec<String> {
