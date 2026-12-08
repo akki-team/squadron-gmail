@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 · 2026-12-08
+
+- Choose whether unread mail shows in the Overview in Squadron's Where it shows section, which replaces Count in the Overview: a previous off is not carried over
+- Needs Squadron 0.84.0 or later
+
 ## 0.5.1 · 2026-12-07
 
 - Open a mail at its top instead of the bottom of the thread
