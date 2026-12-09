@@ -2,7 +2,7 @@
 
 ## 0.8.0 · 2026-12-09
 
-- Link to and Put in: search your conversations by name or project, with suggestions for the thread and the rest grouped by project
+- Link to and Put in: search your conversations by name or project, with suggestions for the thread and a folding block per project
 
 ## 0.7.0 · 2026-12-09
 

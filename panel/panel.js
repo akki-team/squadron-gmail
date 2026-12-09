@@ -35,6 +35,7 @@ const T = fr
       noProject: 'Aucun projet ne correspond.',
       why: { linked: 'déjà lié à ce fil', name: (w) => `« ${w} » dans le mail`, domain: (w) => `« ${w} » dans l'adresse de l'expéditeur`, subject: (w) => `« ${w} » dans le sujet`, near: 'même projet qu\'un agent lié' },
       findAgent: 'Chercher une conversation ou un projet…',
+      projects: 'Projets',
       noAgent: 'Aucune conversation ne correspond.',
       linkTo: 'Lier à',
       putIn: 'Mettre dans le message de',
@@ -149,6 +150,7 @@ const T = fr
       noProject: 'No project matches.',
       why: { linked: 'already linked to this thread', name: (w) => `“${w}” in the mail`, domain: (w) => `“${w}” in the sender's address`, subject: (w) => `“${w}” in the subject`, near: 'same project as a linked agent' },
       findAgent: 'Find a conversation or project…',
+      projects: 'Projects',
       noAgent: 'No conversation matches.',
       linkTo: 'Link to',
       putIn: 'Put in the message of',
@@ -300,7 +302,7 @@ function ask(type, payload = {}, wait = 170000) {
 const S = {
   accounts: [], acc: '', box: 'inbox', label: '', q: '', threads: [], more: {}, errors: [], loading: false,
   labels: {}, lsub: new Set(), unread: {}, sel: null, thread: null, opening: false, target: null, mode: 'all', fwdTo: '', picked: new Set(), anchor: null,
-  photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, accMenu: false, agents: [], quotes: {}, sending: false, ready: false,
+  photos: {}, thumbs: {}, reconnect: false, note: '', noteErr: false, menu: null, mopen: new Set(), accMenu: false, agents: [], quotes: {}, sending: false, ready: false,
   compose: null, sigEdit: false, sigOpen: false, linkAt: null, gsig: {}, w: {}, lclosed: false
 }
 const UI = {}
@@ -1078,22 +1080,25 @@ function agentsView(th, title) {
   const q = (S.mq || '').trim().toLowerCase()
   const row = (a, sub) => `<div class="o pj" data-pick="${a.id}"><span class="pjd">${IC.agent}</span><span>${esc(a.name)}<small>${esc(sub)}</small></span>${S.menu === 'link' && th.linked.includes(a.id) ? `<em>${T.linked}</em>` : ''}</div>`
   const state = (a) => T.states[a.status] || a.status
-  const groups = (list) => {
+  const blocks = (list, all) => {
     const by = new Map()
     list.forEach((a) => by.set(a.dir, [...(by.get(a.dir) || []), a]))
     return [...by.values()].sort((x, y) => y.some((a) => a.pinned) - x.some((a) => a.pinned) || x[0].project.localeCompare(y[0].project))
-      .map((g) => `<div class="ms">${esc(g[0].project)}</div>${g.map((a) => row(a, state(a))).join('')}`).join('')
+      .map((g) => {
+        const open = all || S.mopen.has(g[0].dir)
+        return `<div class="blk${open ? ' open' : ''}"><button data-fold="${esc(g[0].dir)}"><span class="ch">${IC.next}</span>${esc(g[0].project)}<span class="n">${g.length}</span></button>${open ? `<div class="rows">${g.map((a) => row(a, state(a))).join('')}</div>` : ''}</div>`
+      }).join('')
   }
   let body
   if (q) {
     const found = S.agents.filter((a) => `${a.name} ${a.project}`.toLowerCase().includes(q))
-    body = found.length ? groups(found) : `<div class="note">${T.noAgent}</div>`
+    body = found.length ? blocks(found, true) : `<div class="note">${T.noAgent}</div>`
   } else {
     const sug = suggestAgents(th)
     body = (sug.length ? `<div class="ms">${T.suggested}</div>${sug.map((x) => row(x.a, `${x.a.project} · ${x.why}`)).join('')}` : '')
-      + groups(S.agents.filter((a) => !sug.some((x) => x.a.id === a.id)))
+      + `<div class="ms">${T.projects}</div>${blocks(S.agents)}`
   }
-  return `<div class="menu launch"><div class="pt"><span data-menu="root">${IC.back}</span>${title}</div><div class="msearch">${IC.search}<input data-msearch placeholder="${T.findAgent}" value="${esc(S.mq || '')}"></div><div class="mlist">${body}</div></div>`
+  return `<div class="menu launch ag"><div class="pt"><span data-menu="root">${IC.back}</span>${title}</div><div class="msearch">${IC.search}<input data-msearch placeholder="${T.findAgent}" value="${esc(S.mq || '')}"></div><div class="mlist">${body}</div></div>`
 }
 
 function projectsOf() {
@@ -1214,6 +1219,7 @@ function render(toBottom) {
   let discTop = app.querySelector('.disc')?.scrollTop
   let listTop = app.querySelector('.list')?.scrollTop
   const mvTop = app.querySelector('.menu.mv .mlist')?.scrollTop
+  const agTop = app.querySelector('.menu.ag .mlist')?.scrollTop
   if (S.scroll) { ({ disc: discTop, list: listTop } = S.scroll); S.scroll = null }
   if (!S.ready) { app.innerHTML = ''; return }
   if (!live().length || G.start) {
@@ -1242,6 +1248,8 @@ function render(toBottom) {
   else if (disc) disc.scrollTop = toBottom || discTop == null ? disc.scrollHeight : discTop
   const list = app.querySelector('.list')
   if (list && listTop != null) list.scrollTop = listTop
+  const ag = app.querySelector('.menu.ag .mlist')
+  if (ag) ag.scrollTop = agTop || 0
   const mv = app.querySelector('.menu.mv .mlist')
   if (mv) { mv.scrollTop = mvTop || 0; mv.querySelector('.k')?.scrollIntoView({ block: 'nearest' }) }
   if (focused) {
@@ -1544,13 +1552,14 @@ function wire(app) {
     t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash')
   })
   app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; render(); if (S.mode === 'fwd') app.querySelector('[data-fto]')?.focus() })
-  app.querySelectorAll('[data-menu]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.menu = o.dataset.menu; S.mq = ''; render(); app.querySelector('[data-msearch]')?.focus() })
+  app.querySelectorAll('[data-menu]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.menu = o.dataset.menu; S.mq = ''; S.mopen = new Set(); render(); app.querySelector('[data-msearch]')?.focus() })
   const ms = app.querySelector('[data-msearch]')
   if (ms) {
     ms.onclick = (e) => e.stopPropagation()
     ms.oninput = () => { S.mq = ms.value; render() }
     ms.onkeydown = (e) => { if (e.key === 'Enter') { const first = app.querySelector('.menu.launch [data-pick]'); if (first) first.click() } else if (e.key === 'Escape') { S.menu = null; render() } }
   }
+  app.querySelectorAll('[data-fold]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const d = b.dataset.fold; if (!S.mopen.delete(d)) S.mopen.add(d); render() })
   app.querySelectorAll('[data-pick]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); act(S.menu, o.dataset.pick) })
   app.querySelectorAll('[data-show]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.menu = null; ask('agent', { how: 'show', agent: o.dataset.show }).catch((err) => note(err.message, true)) })
   app.querySelectorAll('[data-unlink]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); act('unlink', o.dataset.unlink) })
