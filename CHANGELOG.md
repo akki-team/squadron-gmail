@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 · 2026-12-09
+
+- Link to and Put in: search your conversations by name or project, with suggestions for the thread and the rest grouped by project
+
 ## 0.7.0 · 2026-12-09
 
 - Move to has a search field and shows labels as a tree you can unfold, with arrow keys and Enter to pick one
