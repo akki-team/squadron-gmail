@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.0 · 2026-12-09
+
+- « Déplacer vers » a un champ de recherche et affiche les libellés en arbre dépliable, avec les flèches et Entrée pour en choisir un
+- Cliquer un libellé dans « Déplacer vers » y déplace le fil au lieu d’ouvrir le libellé
+
 ## 0.6.0 · 2026-12-08
 
 - Choisir si les non-lus s’affichent dans l’Overview dans la section « Où elle s’affiche » de Squadron, qui remplace « Compter dans l’Overview » : un ancien choix désactivé n’est pas repris

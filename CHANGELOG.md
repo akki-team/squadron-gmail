@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 · 2026-12-09
+
+- Move to has a search field and shows labels as a tree you can unfold, with arrow keys and Enter to pick one
+- Clicking a label in Move to moves the thread there instead of opening the label
+
 ## 0.6.0 · 2026-12-08
 
 - Choose whether unread mail shows in the Overview in Squadron's Where it shows section, which replaces Count in the Overview: a previous off is not carried over
