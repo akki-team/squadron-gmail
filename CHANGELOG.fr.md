@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.8.0 · 2026-12-09
+
+- Lier à et Mettre dans le message de : cherchez vos conversations par nom ou par projet, avec des suggestions pour le fil et un bloc repliable par projet
+
 ## 0.7.0 · 2026-12-09
 
 - « Déplacer vers » a un champ de recherche et affiche les libellés en arbre dépliable, avec les flèches et Entrée pour en choisir un
