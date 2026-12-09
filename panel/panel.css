@@ -408,3 +408,14 @@ ol.do > li::before { content: counter(d); position: absolute; left: 0; top: 0; w
 .sug.ac { top: calc(100% + 2px); left: 58px; right: auto; width: min(420px, calc(100% - 58px)); }
 .acw .sug.ac { top: auto; bottom: calc(100% + 2px); left: 0; width: max(100%, 320px); }
 .sug.ac .si { height: 34px; }
+.menu.ctx.mv { width: 260px; }
+.menu.mv .o.k { background: var(--surface-3); }
+.menu.mv .o > span.nm { flex: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu.mv .nm .pa { color: var(--text-dim); }
+.menu.mv .nm mark { background: none; color: var(--text-strong); font-weight: 700; }
+.menu.mv .o > span.tw { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin: 0 -4px 0 -2px; border-radius: 4px; color: var(--text-dim); }
+.menu.mv .o > span.tw:hover { background: var(--surface-1); color: var(--text); }
+.menu.mv .o > span.tw svg { width: 11px; height: 11px; transition: transform .12s; }
+.menu.mv .o > span.tw.op svg { transform: rotate(90deg); }
+.menu.mv .o > span.tw.no { visibility: hidden; }
+.menu.mv .o > span.c { flex: none; color: var(--text-dim); font: 11px var(--mono); }

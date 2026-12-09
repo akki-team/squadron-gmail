@@ -48,7 +48,7 @@ const T = fr
       answers: (who, at) => `↪ répond à ${who}, ${at}`,
       you2: 'vous',
       quoted: 'Afficher le texte cité',
-      ctx: { open: 'Ouvrir', read: 'Marquer comme lu', unread: 'Marquer comme non lu', star: 'Suivre', unstar: 'Ne plus suivre', archive: 'Archiver', move: 'Déplacer vers', trash: 'Supprimer', noLabels: 'Aucun libellé dans ce compte.' },
+      ctx: { open: 'Ouvrir', read: 'Marquer comme lu', unread: 'Marquer comme non lu', star: 'Suivre', unstar: 'Ne plus suivre', archive: 'Archiver', move: 'Déplacer vers', trash: 'Supprimer', noLabels: 'Aucun libellé dans ce compte.', findLabel: 'Rechercher un libellé', noMatch: (q) => `Aucun libellé ne correspond à «\u202f${q}\u202f».` },
       did: { archive: 'Fil archivé.', trash: 'Fil placé dans la corbeille.', move: (l) => `Fil déplacé vers ${l}.` },
       didN: { archive: (n) => `${n} fils archivés.`, trash: (n) => `${n} fils placés dans la corbeille.`, move: (l, n) => `${n} fils déplacés vers ${l}.` },
       picked: (n) => `${n} sélectionné${n > 1 ? 's' : ''}`,
@@ -160,7 +160,7 @@ const T = fr
       answers: (who, at) => `↪ answers ${who}, ${at}`,
       you2: 'you',
       quoted: 'Show quoted text',
-      ctx: { open: 'Open', read: 'Mark as read', unread: 'Mark as unread', star: 'Star', unstar: 'Remove star', archive: 'Archive', move: 'Move to', trash: 'Delete', noLabels: 'No label in this account.' },
+      ctx: { open: 'Open', read: 'Mark as read', unread: 'Mark as unread', star: 'Star', unstar: 'Remove star', archive: 'Archive', move: 'Move to', trash: 'Delete', noLabels: 'No label in this account.', findLabel: 'Search labels', noMatch: (q) => `No label matches “${q}”.` },
       did: { archive: 'Thread archived.', trash: 'Thread moved to the bin.', move: (l) => `Thread moved to ${l}.` },
       didN: { archive: (n) => `${n} threads archived.`, trash: (n) => `${n} threads moved to the bin.`, move: (l, n) => `${n} threads moved to ${l}.` },
       picked: (n) => `${n} selected`,
@@ -1167,13 +1167,14 @@ let lastRead = ''
 function render(toBottom) {
   const app = document.getElementById('app')
   const focus = document.activeElement
-  const focused = focus && ['search', 'msearch', 'nto', 'ncc', 'nsub', 'linkurl', 'fto'].find((k) => focus.dataset?.[k] !== undefined)
+  const focused = focus && ['search', 'msearch', 'lq', 'nto', 'ncc', 'nsub', 'linkurl', 'fto'].find((k) => focus.dataset?.[k] !== undefined)
   const edf = focus && focus.classList?.contains('ed') ? focus : null
   const sel = getSelection()
   const rg = edf && sel.rangeCount ? (({ startContainer: a, startOffset: b, endContainer: c, endOffset: d }) => [a, b, c, d])(sel.getRangeAt(0)) : null
   const caret = focused ? [focus.selectionStart, focus.selectionEnd] : null
   let discTop = app.querySelector('.disc')?.scrollTop
   let listTop = app.querySelector('.list')?.scrollTop
+  const mvTop = app.querySelector('.menu.mv .mlist')?.scrollTop
   if (S.scroll) { ({ disc: discTop, list: listTop } = S.scroll); S.scroll = null }
   if (!S.ready) { app.innerHTML = ''; return }
   if (!live().length || G.start) {
@@ -1202,6 +1203,8 @@ function render(toBottom) {
   else if (disc) disc.scrollTop = toBottom || discTop == null ? disc.scrollHeight : discTop
   const list = app.querySelector('.list')
   if (list && listTop != null) list.scrollTop = listTop
+  const mv = app.querySelector('.menu.mv .mlist')
+  if (mv) { mv.scrollTop = mvTop || 0; mv.querySelector('.k')?.scrollIntoView({ block: 'nearest' }) }
   if (focused) {
     const el = app.querySelector(`[data-${focused}]`)
     if (el) { el.focus(); el.setSelectionRange(caret[0], caret[1]) }
@@ -1287,10 +1290,22 @@ function ctxView() {
   const y = Math.max(8, Math.min(S.ctx.y, innerHeight - 300))
   const o = (how, icon, label, cls = '') => `<div class="o ${cls}" data-ctx="${how}">${icon}<span>${label}</span></div>`
   if (S.ctx.sub) {
-    const labels = S.labels[t.account] || []
-    const names = labels.map((l) => l.name).filter((n) => list.every((x) => (S.labels[x.account] || []).some((l) => l.name === n)))
-    return `<div class="menu ctx" style="left:${x}px;top:${y}px"><div class="pt"><span data-ctx="sub">${IC.back}</span>${T.ctx.move}</div>
-      ${names.length ? names.map((n) => `<div class="o" data-ctx="move" data-label="${esc(n)}"><span class="dot" style="background:${(labels.find((l) => l.name === n) || {}).color || 'var(--surface-3)'}"></span><span>${esc(n)}</span></div>`).join('') : `<div class="note">${T.ctx.noLabels}</div>`}</div>`
+    const c = S.ctx
+    c.open ||= new Set()
+    const q = fold(c.q || '').trim()
+    const labels = (S.labels[t.account] || []).filter((l) => list.every((x) => (S.labels[x.account] || []).some((m) => m.name === l.name)))
+    const mark = (s) => { const i = q ? fold(s).indexOf(q) : -1; return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + q.length))}</mark>${esc(s.slice(i + q.length))}` }
+    const dot = (l) => `<span class="dot" style="background:${l.color || tint(l.name)}"></span>`
+    const rows = q
+      ? labels.filter((l) => fold(l.name).includes(q)).map((l) => { const i = l.name.lastIndexOf('/') + 1; return `<div class="o" data-ctx="move" data-label="${esc(l.name)}">${dot(l)}<span class="nm" title="${esc(l.name)}"><span class="pa">${mark(l.name.slice(0, i))}</span>${mark(l.name.slice(i))}</span></div>` })
+      : labelTree(labels).filter((l) => labels.every((p) => !l.name.startsWith(p.name + '/') || c.open.has(p.name))).map((l) => {
+        const n = labels.filter((x) => x.name.startsWith(l.name + '/')).length
+        return `<div class="o" data-ctx="move" data-label="${esc(l.name)}" style="padding-left:${8 + l.depth * 18}px"><span class="tw ${n ? '' : 'no'} ${c.open.has(l.name) ? 'op' : ''}"${n ? ` data-twist="${esc(l.name)}"` : ''}>${IC.next}</span>${dot(l)}<span class="nm" title="${esc(l.name)}">${esc(l.short)}</span>${n ? `<span class="c">${n}</span>` : ''}</div>`
+      })
+    c.k = Math.min(c.k || 0, Math.max(0, rows.length - 1))
+    const body = !labels.length ? `<div class="note">${T.ctx.noLabels}</div>` : rows.length ? rows.map((r, i) => i === c.k ? r.replace('class="o"', 'class="o k"') : r).join('') : `<div class="note">${T.ctx.noMatch(esc(c.q.trim()))}</div>`
+    return `<div class="menu ctx mv" style="left:${Math.max(8, Math.min(S.ctx.x, innerWidth - 268))}px;top:${Math.max(8, Math.min(S.ctx.y, innerHeight - 430))}px"><div class="pt"><span data-ctx="sub">${IC.back}</span>${T.ctx.move}</div>
+      ${labels.length ? `<label class="msearch">${IC.search}<input data-lq placeholder="${T.ctx.findLabel}" value="${esc(c.q || '')}"></label>` : ''}<div class="mlist">${body}</div></div>`
   }
   const unread = list.some((x) => x.unread)
   const starred = list.every((x) => x.starred)
@@ -1423,12 +1438,33 @@ function wire(app) {
     e.stopPropagation()
     const list = S.threads.filter((x) => S.ctx.keys.includes(key(x)))
     const how = o.dataset.ctx
-    if (how === 'sub') { S.ctx.sub = S.ctx.sub ? null : 'move'; render(); return }
+    if (how === 'sub') { S.ctx = { ...S.ctx, sub: S.ctx.sub ? null : 'move', q: '', k: 0, open: new Set() }; render(); return }
     S.ctx = null
     if (!list.length) { render(); return }
     if (how === 'open') open(list[0])
     else threadDo(list, how, o.dataset.label)
   })
+  app.querySelectorAll('[data-twist]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); const n = o.dataset.twist; S.ctx.open.has(n) ? S.ctx.open.delete(n) : S.ctx.open.add(n); render() })
+  const lq = app.querySelector('[data-lq]')
+  if (lq) {
+    lq.closest('.msearch').onclick = (e) => e.stopPropagation()
+    if (document.activeElement !== lq) lq.focus()
+    app.querySelectorAll('.menu.mv [data-ctx="move"]').forEach((r, i, all) => r.onmouseenter = () => { S.ctx.k = i; all.forEach((x, j) => x.classList.toggle('k', j === i)) })
+    lq.oninput = () => { S.ctx.q = lq.value; S.ctx.k = 0; render() }
+    lq.onkeydown = (e) => {
+      const rows = [...app.querySelectorAll('.menu.mv [data-ctx="move"]')]
+      const cur = rows[S.ctx.k]
+      const twist = cur?.querySelector('[data-twist]')
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        S.ctx.k = Math.max(0, Math.min(rows.length - 1, S.ctx.k + (e.key === 'ArrowDown' ? 1 : -1)))
+        rows.forEach((r, i) => r.classList.toggle('k', i === S.ctx.k))
+        rows[S.ctx.k]?.scrollIntoView({ block: 'nearest' })
+      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && twist && (e.key === 'ArrowRight') !== S.ctx.open.has(twist.dataset.twist)) { e.preventDefault(); twist.click() }
+      else if (e.key === 'Enter') cur?.click()
+      else if (e.key === 'Escape' && lq.value) { e.stopPropagation(); S.ctx.q = ''; S.ctx.k = 0; render() }
+    }
+  }
   app.querySelectorAll('[data-bulk]').forEach((b) => b.onclick = (e) => {
     e.stopPropagation()
     const how = b.dataset.bulk
@@ -1453,7 +1489,7 @@ function wire(app) {
   app.querySelectorAll('[data-pvgo]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); step(+b.dataset.pvgo) })
   app.querySelectorAll('[data-copy]').forEach((el) => el.onclick = (e) => { e.stopPropagation(); copy(el.dataset.copy).then(() => { el.textContent = L('Copied', 'Copié') }) })
   app.querySelectorAll('[data-box]').forEach((b) => b.onclick = () => { S.box = b.dataset.box; S.label = ''; S.q = ''; loadList() })
-  app.querySelectorAll('[data-label]').forEach((b) => b.onclick = () => { S.box = 'label'; S.label = b.dataset.label; S.q = ''; loadList() })
+  app.querySelectorAll('.nav [data-label]').forEach((b) => b.onclick = () => { S.box = 'label'; S.label = b.dataset.label; S.q = ''; loadList() })
   app.querySelectorAll('[data-sub]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const n = b.dataset.sub; S.lsub.has(n) ? S.lsub.delete(n) : S.lsub.add(n); store('labelsFolded', S.lsub.size ? [...S.lsub] : null); render() })
   app.querySelectorAll('[data-acc]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.accMenu = false; S.acc = o.dataset.acc; loadList() })
   app.querySelectorAll('[data-signin]').forEach((b) => b.onclick = () => ask('signin', { account: b.dataset.signin }).catch((e) => note(e.message, true)))
