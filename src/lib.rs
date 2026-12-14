@@ -958,6 +958,12 @@ fn send_reply(m: &Value) -> Result<(), String> {
             mail::header(&original, "References"),
         )
     };
+    for f in m["files"].as_array().into_iter().flatten() {
+        let data = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, mail::text(&f["data"]))
+            .map_err(|_| format!("Could not read the file {}.", mail::text(&f["name"])))?;
+        let file = mail::Attachment { name: mail::text(&f["name"]), mime: mail::text(&f["mime"]), size: data.len() as u64, ..Default::default() };
+        files.push((file, data));
+    }
     let raw = mail::raw(&mail::Reply {
         from: &me(&a),
         to: &to,
