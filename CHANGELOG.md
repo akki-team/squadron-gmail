@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 · 2026-12-14
+
+- Inbox: a new mail you were notified of is already in the list when you open the panel
+
 ## 0.8.0 · 2026-12-09
 
 - Link to and Put in: search your conversations by name or project, with suggestions for the thread and a folding block per project

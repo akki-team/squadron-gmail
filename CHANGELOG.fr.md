@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.8.1 · 2026-12-14
+
+- Boîte de réception : un nouveau mail notifié est déjà dans la liste quand vous ouvrez le panel
+
 ## 0.8.0 · 2026-12-09
 
 - Lier à et Mettre dans le message de : cherchez vos conversations par nom ou par projet, avec des suggestions pour le fil et un bloc repliable par projet
