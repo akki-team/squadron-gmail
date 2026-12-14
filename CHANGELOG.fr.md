@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.10.0 · 2026-12-14
+
+- L’éditeur de réponse reste masqué jusqu’au clic sur Répondre ; un fil avec un brouillon s’ouvre avec lui, et × le ferme sans perdre le brouillon
+- Joignez des fichiers à un mail avec le trombone, en collant une capture d’écran ou en déposant des fichiers sur l’éditeur
+- L’éditeur s’agrandit avec un long texte collé
+- La page Gmail n’affiche plus brièvement le guide d’installation avant votre boîte
+
 ## 0.9.0 · 2026-12-14
 
 - Un clic sur un chip Gmail affiche le fil dans une fenêtre, avec ses pièces jointes ; Ouvrir dans Gmail l’ouvre dans la page
