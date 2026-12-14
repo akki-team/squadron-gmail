@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 · 2026-12-14
+
+- A click on a Gmail chip shows the thread in a dialog, with its attachments; Open in Gmail opens it on the page
+
 ## 0.8.1 · 2026-12-14
 
 - Inbox: a new mail you were notified of is already in the list when you open the panel
