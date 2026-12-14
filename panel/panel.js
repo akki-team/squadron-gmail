@@ -111,6 +111,11 @@ const T = fr
       sigPh: 'Votre signature…',
       save: 'Enregistrer',
       cancel: 'Annuler',
+      close: 'Fermer',
+      attach: 'Joindre des fichiers',
+      unattach: 'Retirer',
+      dropHere: 'Déposer pour joindre',
+      tooBig: 'Les pièces jointes dépassent 25 Mo.',
       noTo: 'Ajoutez au moins un destinataire.',
       badAddr: (s) => `Adresse invalide : ${s}`,
       noText: 'Le message est vide.',
@@ -226,6 +231,11 @@ const T = fr
       sigPh: 'Your signature…',
       save: 'Save',
       cancel: 'Cancel',
+      close: 'Close',
+      attach: 'Attach files',
+      unattach: 'Remove',
+      dropHere: 'Drop to attach',
+      tooBig: 'The attachments go over 25 MB.',
       noTo: 'Add at least one recipient.',
       badAddr: (s) => `Invalid address: ${s}`,
       noText: 'The mail is empty.',
@@ -251,6 +261,8 @@ const IC = {
   starred: svg('<path d="m8 2.2 1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9.7-4-2.9-2.8 4-.6z"/>', 1.4),
   sent: svg('<path d="M2 8 14 2.5 10.5 14 8 9z"/><path d="m8 9 6-6.5"/>'),
   send: svg('<path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/>', 1.6),
+  reply: svg('<path d="M6.5 3.5 2.5 7.5 6.5 11.5"/><path d="M2.5 7.5H9a4 4 0 0 1 4 4v1"/>'),
+  x: svg('<path d="m4 4 8 8M12 4l-8 8"/>', 1.6),
   fwd: svg('<path d="M9.5 3.5 13.5 7.5 9.5 11.5"/><path d="M13.5 7.5H7a4 4 0 0 0-4 4v1"/>'),
   dl: svg('<path d="M8 2.5v7.5M4.5 6.5 8 10l3.5-3.5M3 13h10"/>'),
   ext: svg('<path d="M9 3h4v4M13 3 7.5 8.5"/><path d="M11 9.5V13H3V5h3.5"/>'),
@@ -328,6 +340,8 @@ function store(k, v) {
   clearTimeout(SAVING.get(k))
   SAVING.set(k, setTimeout(() => flush(k), 300))
 }
+addEventListener('dragover', (e) => e.preventDefault())
+addEventListener('drop', (e) => e.preventDefault())
 addEventListener('pagehide', () => [...SAVING.keys()].forEach(flush))
 const drafts = () => stored('drafts') || {}
 const saveDraft = (k, text) => {
@@ -353,6 +367,7 @@ squadron.on((msg) => {
   if (msg.type === 'accounts') {
     const before = live().map((a) => a.id).join()
     S.accounts = msg.accounts
+    S.known = true
     if (G.start) runChecks()
     const was = S.acc
     if (!live().some((a) => a.id === S.acc)) S.acc = live()[0]?.id || ''
@@ -489,6 +504,7 @@ function open(t) {
   S.fwdOpen = false
   S.ac = null
   if (S.mode === 'fwd') S.mode = 'all'
+  S.replying = hasDraft(t)
   if (CLEAN.size > 300) { CLEAN.clear(); PAPER.clear() }
   const show = (d, first) => {
     if (S.sel !== k) return
@@ -658,7 +674,7 @@ function threadView() {
       ${S.menu ? menuView() : ''}</div>
     <div class="disc ${S.fresh ? 'in' : ''}">${disc}</div>
     ${S.note ? `<p class="note ${S.noteErr ? 'err' : ''}">${esc(S.note)}</p>` : ''}
-    <div class="rz rzh" data-rz="ed"></div>${composeView(me, nameOf)}`
+    ${S.replying ? `<div class="rz rzh" data-rz="ed"></div>${composeView(me, nameOf)}` : `<div class="rbar"><button class="primary" data-act="reply">${IC.reply}${T.reply}</button></div>`}`
 }
 
 function size(bytes) {
@@ -684,17 +700,32 @@ function composeView(me, nameOf) {
   const missing = [...everyone].filter((e) => e !== me && !got.has(e) && !sending.has(e)).map(nameOf)
   const mine = t.from.email.toLowerCase() === me
   const edh = S.w.ed ? ` style="--edh:${S.w.ed}px"` : ''
+  const shut = `<span class="grow"></span><button class="flat x" data-act="shut" title="${T.close}" aria-label="${T.close}">${IC.x}</button>`
   const modes = `<span class="rtg">${[['reply', T.reply], ['all', T.replyAll], ['fwd', T.forward]].map(([m, l]) => `<button class="${S.mode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('')}</span>`
   if (S.mode === 'fwd') {
-    return `<div class="compose"${edh}><div class="to">${modes}${T.to} <span class="acw"><input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off">${acHtml('fto')}</span> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span></div>
+    return `<div class="compose"${edh}><div class="to">${modes}${T.to} <span class="acw"><input class="fto" data-fto value="${esc(S.fwdTo)}" placeholder="${T.fwdPh}" autocomplete="off">${acHtml('fto')}</span> <span class="ans">${T.fwdMail(mine ? T.you2 : esc(label(t.from)), when(t.date))}</span>${shut}</div>
     ${editorBox(key(S.thread) + ':fwd', 'reply', S.thread.account, T.writeFwd, `<button class="primary" data-act="send" ${S.sending || !S.fwdTo.trim() ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}${fwdPreview(t, S.thread.url)}</div>`
   }
-  return `<div class="compose"${edh}><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span></div>
+  return `<div class="compose"${edh}><div class="to">${modes}${T.to} ${to.length ? chips(to, 3) : '—'}${cc.length ? `<span class="ccl">cc</span>${chips(cc, 2)}` : ''}${S.toAll && to.length + cc.length > 5 ? `<button class="chip more" data-act="toall">${T.less}</button>` : ''} <span class="ans">${mine ? T.yourMail(when(t.date)) : T.answersMail(esc(label(t.from)), when(t.date))}</span>${shut}</div>
     ${editorBox(key(S.thread), 'reply', S.thread.account, T.write, `<button class="primary" data-act="send" ${S.sending || !to.length ? 'disabled' : ''}>${IC.send}${S.sending ? T.sending : T.send}</button>`)}
     ${missing.length ? `<p class="warn">${T.missing(`<b>${esc(plural(missing))}</b>`, missing.length)}</p>` : ''}</div>`
 }
 
 const ED = {}
+const FILES = {}
+const sent = (name) => (FILES[name] || []).map(({ name, mime, data }) => ({ name, mime, data }))
+function attach(name, list) {
+  const add = [...list]
+  if (!add.length) return
+  const total = [...(FILES[name] || []), ...add].reduce((n, f) => n + f.size, 0)
+  if (total > 25 * 1048576) return note(T.tooBig, true)
+  Promise.all(add.map((f) => new Promise((ok, ko) => {
+    const r = new FileReader()
+    r.onload = () => ok({ name: f.name || 'image.png', mime: f.type, size: f.size, data: String(r.result).split(',')[1] || '' })
+    r.onerror = () => ko(r.error)
+    r.readAsDataURL(f)
+  }))).then((got) => { FILES[name] = [...(FILES[name] || []), ...got]; render() }).catch((e) => note(e.message, true))
+}
 let LASTED = null
 const asHtml = (h) => !h ? '' : /<[a-z][\s\S]*>/i.test(h) ? h : esc(h).replace(/\n/g, '<br>')
 
@@ -707,7 +738,7 @@ function edPh(name, role, ph, init) {
     el.innerHTML = asHtml(init)
     el.onfocus = () => { LASTED = el }
     el.oninput = () => { if (el.innerHTML === '<br>') el.innerHTML = ''; if (role !== 'sig') saveDraft(name, el.innerHTML) }
-    el.onpaste = (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }
+    el.onpaste = (e) => { e.preventDefault(); if (e.clipboardData.files.length) return attach(name, e.clipboardData.files); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }
     el.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (role === 'reply') sendReply(); if (role === 'new') sendNew() } }
     ED[name] = el
   }
@@ -749,7 +780,8 @@ function editorBox(name, role, acc, ph, send) {
     : sig ? `<button class="sigt ${S.sigOpen ? '' : 'closed'}" data-act="sigx" title="${T.signature}">${IC.down}<span>-- ${S.sigOpen ? '' : esc(sigText(sig).split('\n').map((l) => l.trim()).filter(Boolean).join(' · '))}</span></button>${S.sigOpen ? `<div class="sigv" data-act="sig" title="${T.signature}">${sig}</div>` : ''}` : ''
   const fmt = FMT.map(([c, i]) => `<button class="flat" data-fmt="${c}" title="${T.fmt[c]}">${i}</button>`).join('')
   const link = S.linkAt ? `<input class="lku" data-linkurl placeholder="${T.linkPh}">` : ''
-  return `<div class="cb">${edPh(name, role, ph, drafts()[name])}${sigPart}<div class="fmt">${fmt}${link}<span class="grow"></span><button class="flat ${S.sigEdit ? 'on' : ''}" data-act="sig" title="${T.signature}">${IC.sig}${T.signature}</button>${send}</div></div>`
+  const files = (FILES[name] || []).map((f, i) => `<span class="file">${IC.clip}<span>${esc(f.name)}</span><small>${size(f.size)}</small><button class="flat" data-unattach="${esc(name)}" data-i="${i}" title="${T.unattach}" aria-label="${T.unattach}">${IC.x}</button></span>`).join('')
+  return `<div class="cb" data-drop="${esc(name)}" data-dl="${T.dropHere}">${edPh(name, role, ph, drafts()[name])}${sigPart}${files ? `<div class="files">${files}</div>` : ''}<div class="fmt">${fmt}<button class="flat" data-attach="${esc(name)}" title="${T.attach}" aria-label="${T.attach}">${IC.clip}</button>${link}<span class="grow"></span><button class="flat ${S.sigEdit ? 'on' : ''}" data-act="sig" title="${T.signature}">${IC.sig}${T.signature}</button>${send}</div></div>`
 }
 
 const NF = { nto: 'to', ncc: 'cc', nsub: 'subject' }
@@ -842,7 +874,7 @@ function sendNew() {
   S.sending = true
   S.note = ''
   render()
-  ask('send', { account: S.acc, thread: '', reply: '', to, cc, subject: c.subject.trim(), ...mailBody(el, S.acc) })
+  ask('send', { account: S.acc, thread: '', reply: '', to, cc, subject: c.subject.trim(), ...mailBody(el, S.acc), files: sent('new') })
     .then(() => { S.sending = false; discardNew(); note(T.sent(from)); loadList(false, true) })
     .catch((e) => { S.sending = false; note(e.message, true) })
 }
@@ -853,6 +885,7 @@ function discardNew() {
   S.linkAt = null
   store('compose', null)
   delete ED.new
+  delete FILES.new
   saveDraft('new', '')
 }
 
@@ -1226,7 +1259,7 @@ function render(toBottom) {
   const mvTop = app.querySelector('.menu.mv .mlist')?.scrollTop
   const agTop = app.querySelector('.menu.ag .mlist')?.scrollTop
   if (S.scroll) { ({ disc: discTop, list: listTop } = S.scroll); S.scroll = null }
-  if (!S.ready) { app.innerHTML = ''; return }
+  if (!S.ready || !S.known) { app.innerHTML = ''; return }
   if (!live().length || G.start) {
     app.innerHTML = `${G.start ? '' : banners()}<div class="guide">${guideView()}</div>`
     wire(app)
@@ -1547,7 +1580,7 @@ function wire(app) {
   app.querySelectorAll('[data-signin]').forEach((b) => b.onclick = () => ask('signin', { account: b.dataset.signin }).catch((e) => note(e.message, true)))
   app.querySelectorAll('[data-settings]').forEach((b) => b.onclick = () => ask('settings', { account: b.dataset.settings }).catch(() => {}))
   app.querySelectorAll('[data-q]').forEach((q) => q.onclick = (e) => { e.stopPropagation(); S.quotes[q.dataset.q] = !S.quotes[q.dataset.q]; render() })
-  app.querySelectorAll('[data-fwd]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); S.target = b.dataset.fwd; S.mode = 'fwd'; render(); app.querySelector('[data-fto]')?.focus() })
+  app.querySelectorAll('[data-fwd]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); S.target = b.dataset.fwd; S.mode = 'fwd'; S.replying = true; render(); app.querySelector('[data-fto]')?.focus() })
   app.querySelectorAll('.disc [data-id]').forEach((m) => m.onclick = () => { S.target = m.dataset.id; render() })
   app.querySelectorAll('[data-ref]').forEach((r) => r.onclick = (e) => {
     e.stopPropagation()
@@ -1555,6 +1588,13 @@ function wire(app) {
     if (!t) return
     t.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash')
+  })
+  app.querySelectorAll('[data-attach]').forEach((b) => b.onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = () => attach(b.dataset.attach, i.files); i.click() })
+  app.querySelectorAll('[data-unattach]').forEach((b) => b.onclick = () => { FILES[b.dataset.unattach].splice(+b.dataset.i, 1); render() })
+  app.querySelectorAll('[data-drop]').forEach((cb) => {
+    cb.ondragover = (e) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); cb.classList.add('drag') }
+    cb.ondragleave = (e) => { if (!cb.contains(e.relatedTarget)) cb.classList.remove('drag') }
+    cb.ondrop = (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); cb.classList.remove('drag'); attach(cb.dataset.drop, e.dataTransfer.files) }
   })
   app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; render(); if (S.mode === 'fwd') app.querySelector('[data-fto]')?.focus() })
   app.querySelectorAll('[data-menu]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.menu = o.dataset.menu; S.mq = ''; S.mopen = new Set(); render(); app.querySelector('[data-msearch]')?.focus() })
@@ -1676,6 +1716,8 @@ function wire(app) {
       }).catch((err) => note(err.message, true))
     }
     if (a === 'send') sendReply()
+    if (a === 'reply') { S.replying = true; render(); app.querySelector('.compose .ed')?.focus() }
+    if (a === 'shut') { S.replying = false; if (S.mode === 'fwd') S.mode = 'all'; S.ac = null; render() }
     if (a === 'sendnew') sendNew()
     if (a === 'new') { S.compose = stored('compose') || { to: '', cc: '', subject: '' }; S.note = ''; S.sigEdit = false; S.linkAt = null; render(); app.querySelector(S.compose.to ? '.compose .ed' : '[data-nto]')?.focus() }
     if (a === 'discard') { discardNew(); render() }
@@ -1707,11 +1749,13 @@ function sendForward() {
   S.sending = true
   S.note = ''
   render()
-  ask('send', { account: th.account, thread: '', reply: '', forward: t.id, to, cc: [], ...body })
+  ask('send', { account: th.account, thread: '', reply: '', forward: t.id, to, cc: [], ...body, files: sent(name) })
     .then(() => {
       S.sending = false
       delete ED[name]
+      delete FILES[name]
       saveDraft(name, '')
+      S.replying = false
       S.fwdTo = ''
       S.fwdOpen = false
       S.mode = 'all'
@@ -1730,11 +1774,13 @@ function sendReply() {
   if (!to.length) return
   S.sending = true
   render()
-  ask('send', { account: th.account, thread: th.id, reply: t.id, to, cc, ...mailBody(el, th.account) })
+  ask('send', { account: th.account, thread: th.id, reply: t.id, to, cc, ...mailBody(el, th.account), files: sent(key(th)) })
     .then(() => {
       S.sending = false
       delete ED[key(th)]
+      delete FILES[key(th)]
       saveDraft(key(th), '')
+      S.replying = false
       S.note = T.sent(th.email)
       S.noteErr = false
       return ask('thread', { account: th.account, thread: th.id }).then((d) => {

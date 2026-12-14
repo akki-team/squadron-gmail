@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 · 2026-12-14
+
+- The reply editor stays hidden until you click Reply; a thread with a draft opens with it, and × closes it without losing the draft
+- Attach files to a mail with the paperclip, by pasting a screenshot or by dropping files on the editor
+- The editor grows with a long pasted text
+- The Gmail page no longer flashes the setup guide before your inbox
+
 ## 0.9.0 · 2026-12-14
 
 - A click on a Gmail chip shows the thread in a dialog, with its attachments; Open in Gmail opens it on the page
