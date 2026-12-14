@@ -609,7 +609,7 @@ fn poll() {
         if ids.is_empty() {
             continue;
         }
-        list(&json!({ "account": a.id, "box": "inbox" }));
+        fold(&a.id, list(&json!({ "account": a.id, "box": "inbox" })));
         if !option("notify") {
             continue;
         }
@@ -645,6 +645,36 @@ fn poll() {
     if fresh > 0 {
         post(json!({ "type": "changed" }));
     }
+}
+
+fn fold(account: &str, fresh: Value) {
+    VIEW.with(|v| {
+        let mut view = v.borrow().clone();
+        if view.is_null() {
+            view = state("list");
+        }
+        if view["acc"] != account
+            || view["box"] != "inbox"
+            || !mail::text(&view["q"]).trim().is_empty()
+        {
+            return;
+        }
+        let key = |t: &Value| format!("{}:{}", mail::text(&t["account"]), mail::text(&t["id"]));
+        let mut threads = fresh["threads"].as_array().cloned().unwrap_or_default();
+        let seen: std::collections::HashSet<String> = threads.iter().map(key).collect();
+        threads.extend(
+            view["threads"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|t| !seen.contains(&key(t)))
+                .cloned(),
+        );
+        view["threads"] = json!(threads);
+        *v.borrow_mut() = view.clone();
+        view["thread"] = Value::Null;
+        save("list", &view);
+    })
 }
 
 fn box_query(m: &Value, account: &str) -> Option<String> {
