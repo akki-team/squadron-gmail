@@ -360,6 +360,11 @@ squadron.on((msg) => {
     if (live().map((a) => a.id).join() !== before) refresh(S.restored)
     else if (S.acc !== was) loadList()
   }
+  if (msg.type === 'open') {
+    squadron.send({ type: 'opened' })
+    if (S.acc !== msg.account && live().some((a) => a.id === msg.account)) { S.acc = msg.account; loadList() }
+    open({ account: msg.account, id: msg.thread })
+  }
   if (msg.type === 'changed') refresh(true)
   if (msg.type === 'rows' && msg.rid === S.listRid && S.loading) {
     S.newRows = new Map(msg.rows.map((t, i) => [key(t), i]))

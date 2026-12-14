@@ -609,6 +609,14 @@ pub fn url(account: &str, thread: &str) -> String {
     format!("https://mail.google.com/mail/?authuser={account}#all/{thread}")
 }
 
+pub fn ticket_url(url: &str) -> Option<(String, String)> {
+    let (email, thread) = url.strip_prefix("https://mail.google.com/mail/?authuser=")?.split_once("#all/")?;
+    let email = email.replace("%40", "@").to_lowercase();
+    let ok = email.contains('@') && !email.contains(['&', '#', '/', ' '])
+        && (1..=32).contains(&thread.len()) && thread.chars().all(|c| c.is_ascii_alphanumeric());
+    ok.then(|| (email, thread.to_string()))
+}
+
 fn attr(s: &str) -> String {
     s.replace('"', "'").replace(['\n', '\r'], " ")
 }
@@ -1010,6 +1018,16 @@ mod tests {
             ("Marie", 2, "Quote", "it's fine", 2)
         );
         assert!(s.important && !s.unread);
+    }
+
+    #[test]
+    fn ticket_urls_give_the_account_and_thread() {
+        assert_eq!(ticket_url(&url("Me@X.fr", "19a2b3")), Some(("me@x.fr".into(), "19a2b3".into())));
+        assert_eq!(ticket_url("https://mail.google.com/mail/?authuser=me%40x.fr#all/abc"), Some(("me@x.fr".into(), "abc".into())));
+        assert_eq!(ticket_url("https://evil.com/?authuser=me@x.fr#all/abc"), None);
+        assert_eq!(ticket_url("https://mail.google.com/mail/?authuser=me@x.fr#all/../x"), None);
+        assert_eq!(ticket_url("https://mail.google.com/mail/?authuser=nobody#all/abc"), None);
+        assert_eq!(ticket_url("https://mail.google.com/mail/?authuser=me@x.fr#all/"), None);
     }
 
     #[test]
