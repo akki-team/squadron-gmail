@@ -36,6 +36,7 @@ fn day(ms: i64) -> String {
 
 thread_local! {
     static VIEW: std::cell::RefCell<Value> = const { std::cell::RefCell::new(Value::Null) };
+    static OPEN: std::cell::RefCell<Value> = const { std::cell::RefCell::new(Value::Null) };
     static PHOTOS: std::cell::RefCell<BTreeMap<String, String>> = const { std::cell::RefCell::new(BTreeMap::new()) };
     static ROWS: std::cell::RefCell<std::collections::HashMap<String, (String, Value)>> = std::cell::RefCell::new(std::collections::HashMap::new());
     static MAILS: std::cell::RefCell<std::collections::HashMap<String, Value>> = std::cell::RefCell::new(std::collections::HashMap::new());
@@ -1034,12 +1035,38 @@ fn agent_action(m: &Value) -> Result<String, String> {
     }
 }
 
-fn panel(m: Value) {
+fn ticket_account(url: &str) -> Option<(Account, String)> {
+    let (address, thread) = mail::ticket_url(url)?;
+    host::accounts().into_iter().find(|a| me(a).eq_ignore_ascii_case(&address)).map(|a| (a, thread))
+}
+
+fn preview(url: &str) -> Value {
+    let Some((address, _)) = mail::ticket_url(url) else {
+        return json!({ "error": "link" });
+    };
+    let Some((a, thread)) = ticket_account(url) else {
+        return json!({ "error": "account", "email": address });
+    };
+    if !signed_in(&a.id) {
+        return json!({ "error": "signin", "account": a.id, "email": address });
+    }
+    match open_thread(&json!({ "account": a.id, "thread": thread })) {
+        Ok(t) => json!({ "thread": t }),
+        Err(e) => json!({ "error": "fetch", "detail": e, "account": a.id, "signin": status(&a) == "revoked" }),
+    }
+}
+
+fn panel(from: &str, m: Value) {
     let rid = m["rid"].clone();
     let kind = mail::text(&m["type"]);
     let answer: Result<Value, String> = match kind.as_str() {
         "ready" => {
             post_accounts();
+            OPEN.with(|o| if !o.borrow().is_null() { post(o.borrow().clone()) });
+            Ok(json!({}))
+        }
+        "opened" => {
+            OPEN.with(|o| *o.borrow_mut() = Value::Null);
             Ok(json!({}))
         }
         "view" => Ok(VIEW.with(|v| {
@@ -1114,10 +1141,11 @@ fn panel(m: Value) {
         _ => Err(format!("Unknown request {kind}.")),
     };
     if !rid.is_null() {
-        post(match answer {
+        let answer = match answer {
             Ok(data) => json!({ "type": "answer", "rid": rid, "data": data }),
             Err(e) => json!({ "type": "answer", "rid": rid, "error": e }),
-        });
+        };
+        host::panel_post(from, &answer.to_string());
     }
 }
 
@@ -1305,7 +1333,15 @@ fn event(name: &str, agent: Option<Agent>, data: Value) {
             counts();
             post(json!({ "type": "changed" }));
         }
-        "panel.message" => panel(data["message"].clone()),
+        "panel.message" => panel(data["panel"].as_str().unwrap_or(PANEL), data["message"].clone()),
+        "ticket.preview" => host::panel_post(&mail::text(&data["panel"]), &preview(&mail::text(&data["url"])).to_string()),
+        "ticket.clicked" => {
+            if let Some((a, thread)) = ticket_account(&mail::text(&data["url"])) {
+                let open = json!({ "type": "open", "account": a.id, "thread": thread });
+                OPEN.with(|o| *o.borrow_mut() = open.clone());
+                post(open);
+            }
+        }
         "new-agent.started" => {
             let key = format!("draft:{}", mail::text(&data["draft"]));
             let l: Option<Link> = host::state_get(&key).and_then(|s| serde_json::from_str(&s).ok());

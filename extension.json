@@ -1,8 +1,8 @@
 {
   "id": "gmail",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "api": 1,
-  "squadron": ">=0.84.0",
+  "squadron": ">=0.91.0",
   "name": { "en": "Gmail", "fr": "Gmail" },
   "description": {
     "en": "Your mailbox next to your agents: read and answer your mails, count the unread in the Overview, and hand a thread to an agent",
@@ -24,10 +24,14 @@
         "label": { "en": "Gmail", "fr": "Gmail" },
         "hint": { "en": "Read, answer, hand to agents", "fr": "Lire, répondre, confier aux agents" },
         "icon": "logo",
-        "action": { "panel.open": "mail" }
+        "action": { "panel.open": "mail" },
+        "tickets": true
       }
     ],
-    "panels": [{ "id": "mail", "title": { "en": "Gmail", "fr": "Gmail" }, "page": "panel/index.html" }],
+    "panels": [
+      { "id": "mail", "title": { "en": "Gmail", "fr": "Gmail" }, "page": "panel/index.html" },
+      { "id": "thread", "title": { "en": "Thread", "fr": "Fil" }, "page": "panel/thread.html", "tickets": true }
+    ],
     "accounts": {
       "label": { "en": "Google accounts", "fr": "Comptes Google" },
       "check": true,

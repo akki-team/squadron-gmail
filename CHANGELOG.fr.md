@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.9.0 · 2026-12-14
+
+- Un clic sur un chip Gmail affiche le fil dans une fenêtre, avec ses pièces jointes ; Ouvrir dans Gmail l’ouvre dans la page
+
 ## 0.8.1 · 2026-12-14
 
 - Boîte de réception : un nouveau mail notifié est déjà dans la liste quand vous ouvrez le panel

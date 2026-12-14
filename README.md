@@ -17,6 +17,7 @@ Each company uses its own Google OAuth client, made once in its Google Cloud; ev
 
 - **Gmail** in the Extensions menu of the header opens the page: one account at a time with its own boxes and labels (the switcher shows the unread mails of the others), and the thread as a discussion. When the people of a thread change, a divider says who reads what, and a side talk gets a rail. Reply or Reply all to the mail you click; the field warns when someone did not get it.
 - **Agent ▾** on a thread: **Launch an agent** opens New agent with the thread as its link and context; **Link to an agent** puts a chip on its row, next to its Jira tickets; **Put in my message** brings the agent to the front with the whole thread in your message. **Linked to** on the thread shows the agents, ✕ unlinks.
+- A click on a Gmail chip (a thread in a conversation, an agent's row, New agent) shows the thread in a dialog: older mails folded to one line, the latest open with its attachments. **Open in Gmail** opens it on the page.
 - The unread mails of your Inbox wait for you in the Overview; Settings › Extensions › Gmail › **Where it shows** chooses where they appear, and **Notify on new mail** sends a system notification for each new mail.
 
 Agents get four tools:
