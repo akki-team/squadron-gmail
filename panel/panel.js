@@ -726,6 +726,17 @@ function attach(name, list) {
     r.readAsDataURL(f)
   }))).then((got) => { FILES[name] = [...(FILES[name] || []), ...got]; render() }).catch((e) => note(e.message, true))
 }
+function put(name, list) {
+  const all = [...list]
+  const imgs = all.filter((f) => f.type.startsWith('image/'))
+  attach(name, all.filter((f) => !imgs.includes(f)))
+  imgs.forEach((f) => {
+    const r = new FileReader()
+    r.onload = () => { if (document.activeElement !== ED[name]) ED[name].focus(); document.execCommand('insertImage', false, r.result) }
+    r.readAsDataURL(f)
+  })
+}
+const filled = (el) => el && (el.textContent.trim() || el.querySelector('img'))
 let LASTED = null
 const asHtml = (h) => !h ? '' : /<[a-z][\s\S]*>/i.test(h) ? h : esc(h).replace(/\n/g, '<br>')
 
@@ -738,7 +749,7 @@ function edPh(name, role, ph, init) {
     el.innerHTML = asHtml(init)
     el.onfocus = () => { LASTED = el }
     el.oninput = () => { if (el.innerHTML === '<br>') el.innerHTML = ''; if (role !== 'sig') saveDraft(name, el.innerHTML) }
-    el.onpaste = (e) => { e.preventDefault(); if (e.clipboardData.files.length) return attach(name, e.clipboardData.files); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }
+    el.onpaste = (e) => { e.preventDefault(); if (e.clipboardData.files.length) return put(name, e.clipboardData.files); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }
     el.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (role === 'reply') sendReply(); if (role === 'new') sendNew() } }
     ED[name] = el
   }
@@ -764,12 +775,23 @@ function sigText(html) {
 }
 
 function mailBody(el, acc) {
+  const box = el.cloneNode(true)
+  const inline = []
+  box.querySelectorAll('img[src^="data:"]').forEach((img) => {
+    const [, mime, data] = img.getAttribute('src').match(/^data:([^;,]+);base64,(.*)$/) || []
+    if (!data) return img.remove()
+    const cid = `img${inline.length}.${Date.now()}@squadron`
+    inline.push({ cid, mime, data, name: `image${inline.length + 1}.${mime.split('/')[1]}` })
+    img.setAttribute('src', 'cid:' + cid)
+    img.style.maxWidth = '100%'
+  })
   const own = sigs()[acc]
   const sig = own != null ? own : S.gsig[acc] || ''
   const st = sig && sigText(sig)
   return {
     text: el.innerText.trim() + (st ? `\n\n-- \n${st}` : ''),
-    html: `<div dir="auto">${el.innerHTML}</div>${st ? `<br><div class="gmail_signature">-- <br>${sig}</div>` : ''}`
+    inline,
+    html: `<div dir="auto">${box.innerHTML}</div>${st ? `<br><div class="gmail_signature">-- <br>${sig}</div>` : ''}`
   }
 }
 
@@ -869,7 +891,7 @@ function sendNew() {
   const bad = [...to, ...cc].filter((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email))
   if (bad.length) return note(T.badAddr(bad.map((a) => a.email).join(', ')), true)
   if (!to.length) return note(T.noTo, true)
-  if (!el || !el.textContent.trim()) return note(T.noText, true)
+  if (!filled(el)) return note(T.noText, true)
   const from = (live().find((a) => a.id === S.acc) || {}).email || ''
   S.sending = true
   S.note = ''
@@ -1594,7 +1616,16 @@ function wire(app) {
   app.querySelectorAll('[data-drop]').forEach((cb) => {
     cb.ondragover = (e) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); cb.classList.add('drag') }
     cb.ondragleave = (e) => { if (!cb.contains(e.relatedTarget)) cb.classList.remove('drag') }
-    cb.ondrop = (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); cb.classList.remove('drag'); attach(cb.dataset.drop, e.dataTransfer.files) }
+    cb.ondrop = (e) => {
+      if (!e.dataTransfer.files.length) return
+      e.preventDefault()
+      cb.classList.remove('drag')
+      const el = ED[cb.dataset.drop]
+      const at = document.caretRangeFromPoint(e.clientX, e.clientY)
+      el.focus()
+      if (at && el.contains(at.startContainer)) getSelection().setBaseAndExtent(at.startContainer, at.startOffset, at.startContainer, at.startOffset)
+      put(cb.dataset.drop, e.dataTransfer.files)
+    }
   })
   app.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; render(); if (S.mode === 'fwd') app.querySelector('[data-fto]')?.focus() })
   app.querySelectorAll('[data-menu]').forEach((o) => o.onclick = (e) => { e.stopPropagation(); S.menu = o.dataset.menu; S.mq = ''; S.mopen = new Set(); render(); app.querySelector('[data-msearch]')?.focus() })
@@ -1745,7 +1776,7 @@ function sendForward() {
   if (bad.length) return note(T.badAddr(bad.map((a) => a.email).join(', ')), true)
   if (!to.length) return note(T.noTo, true)
   const { t } = recipients(th.email.toLowerCase())
-  const body = el && el.textContent.trim() ? mailBody(el, th.account) : mailBody(document.createElement('div'), th.account)
+  const body = filled(el) ? mailBody(el, th.account) : mailBody(document.createElement('div'), th.account)
   S.sending = true
   S.note = ''
   render()
@@ -1769,7 +1800,7 @@ function sendReply() {
   const th = S.thread
   if (th && S.mode === 'fwd') return sendForward()
   const el = th && ED[key(th)]
-  if (!th || S.sending || !el || !el.textContent.trim()) return
+  if (!th || S.sending || !filled(el)) return
   const { t, to, cc } = recipients(th.email.toLowerCase())
   if (!to.length) return
   S.sending = true

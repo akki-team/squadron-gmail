@@ -922,7 +922,14 @@ fn send_reply(m: &Value) -> Result<(), String> {
     let a = account(&account_id)?;
     let mut text = mail::text(&m["text"]);
     let (to, cc) = (addrs(&m["to"]), addrs(&m["cc"]));
-    if (text.trim().is_empty() && fwd.is_empty()) || to.is_empty() {
+    let mut inline = Vec::new();
+    for f in m["inline"].as_array().into_iter().flatten() {
+        let data = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, mail::text(&f["data"]))
+            .map_err(|_| "Could not read a pasted image.".to_string())?;
+        let img = mail::Attachment { name: mail::text(&f["name"]), mime: mail::text(&f["mime"]), cid: mail::text(&f["cid"]), size: data.len() as u64, ..Default::default() };
+        inline.push((img, data));
+    }
+    if (text.trim().is_empty() && fwd.is_empty() && inline.is_empty()) || to.is_empty() {
         return Err("A mail needs a text and at least one recipient.".into());
     }
     let mut html = mail::text(&m["html"]);
@@ -974,6 +981,7 @@ fn send_reply(m: &Value) -> Result<(), String> {
         text: &text,
         html: &html,
         files: &files,
+        inline: &inline,
     });
     let body = if id.is_empty() { json!({ "raw": raw }) } else { json!({ "raw": raw, "threadId": id }) };
     google::call(
