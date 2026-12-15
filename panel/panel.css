@@ -173,6 +173,7 @@ img.av { object-fit: cover; background: var(--surface-3); }
 .ed p { margin: 0 0 .6em; }
 .ed ul, .ed ol { margin: .2em 0 .5em; padding-left: 22px; }
 .ed a { color: var(--accent-link, var(--accent)); text-decoration: underline; }
+.ed img { max-width: 100%; height: auto; vertical-align: bottom; border-radius: 4px; }
 .fmt { display: flex; align-items: center; gap: 2px; }
 .fmt .grow { flex: 1; }
 .fmt button.flat { height: 28px; min-width: 28px; justify-content: center; padding: 0 6px; font: 13px var(--sans); }

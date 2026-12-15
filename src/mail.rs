@@ -759,6 +759,7 @@ pub struct Reply<'a> {
     pub text: &'a str,
     pub html: &'a str,
     pub files: &'a [(Attachment, Vec<u8>)],
+    pub inline: &'a [(Attachment, Vec<u8>)],
 }
 
 fn b64_lines(bytes: &[u8]) -> String {
@@ -777,11 +778,11 @@ fn part(kind: &str, text: &str) -> String {
     )
 }
 
-fn file_part((a, data): &(Attachment, Vec<u8>)) -> String {
+fn file_part((a, data): &(Attachment, Vec<u8>), how: &str) -> String {
     let name = encode_word(&a.name.replace(['"', '\r', '\n'], ""));
     let cid = if a.cid.is_empty() { String::new() } else { format!("Content-ID: <{}>\r\n", a.cid) };
     format!(
-        "Content-Type: {}; name=\"{name}\"\r\nContent-Disposition: attachment; filename=\"{name}\"\r\n{cid}Content-Transfer-Encoding: base64\r\n\r\n{}",
+        "Content-Type: {}; name=\"{name}\"\r\nContent-Disposition: {how}; filename=\"{name}\"\r\n{cid}Content-Transfer-Encoding: base64\r\n\r\n{}",
         if a.mime.is_empty() { "application/octet-stream" } else { &a.mime },
         b64_lines(data)
     )
@@ -858,9 +859,14 @@ pub fn raw(reply: &Reply) -> String {
             part("text/html", reply.html)
         )
     };
+    if !reply.inline.is_empty() {
+        let b = "sq-rel-5d1b";
+        let imgs: String = reply.inline.iter().map(|f| format!("--{b}\r\n{}\r\n", file_part(f, "inline"))).collect();
+        body = format!("Content-Type: multipart/related; boundary=\"{b}\"\r\n\r\n--{b}\r\n{body}\r\n{imgs}--{b}--");
+    }
     if !reply.files.is_empty() {
         let b = "sq-mix-2c9e";
-        let files: String = reply.files.iter().map(|f| format!("--{b}\r\n{}\r\n", file_part(f))).collect();
+        let files: String = reply.files.iter().map(|f| format!("--{b}\r\n{}\r\n", file_part(f, "attachment"))).collect();
         body = format!("Content-Type: multipart/mixed; boundary=\"{b}\"\r\n\r\n--{b}\r\n{body}\r\n{files}--{b}--");
     }
     let message = format!("{}\r\n{body}\r\n", head.join("\r\n"));
@@ -1087,6 +1093,7 @@ mod tests {
             text: "Merci\nà bientôt",
             html: "",
             files: &[],
+            inline: &[],
         });
         let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
         assert!(decoded.contains("To: =?UTF-8?B?SsOpcsO0bWU=?= <j@x>\r\n"));
@@ -1124,6 +1131,7 @@ mod tests {
             text: "Bonjour",
             html: "<b>Bonjour</b>",
             files: &[],
+            inline: &[],
         });
         let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
         assert!(decoded.contains("Subject: Devis\r\n"));
@@ -1148,12 +1156,23 @@ mod tests {
         assert!(html.contains("Voici &lt;le&gt; devis"));
         let file = (Attachment { name: "devis été.pdf".into(), mime: "application/pdf".into(), ..Default::default() }, b"%PDF".to_vec());
         let to = [Addr { name: String::new(), email: "j@x".into() }];
-        let raw = raw(&Reply { from: "me@x", to: &to, cc: &[], subject: "Fwd: Devis", in_reply_to: "", references: "", text: &text, html: &html, files: &[file] });
+        let raw = raw(&Reply { from: "me@x", to: &to, cc: &[], subject: "Fwd: Devis", in_reply_to: "", references: "", text: &text, html: &html, files: &[file], inline: &[] });
         let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
         assert!(decoded.contains("multipart/mixed") && decoded.contains("multipart/alternative"));
         assert!(decoded.contains("Content-Disposition: attachment; filename=\"=?UTF-8?B?"));
         assert!(decoded.contains("JVBERg=="));
         assert!(decoded.ends_with("--sq-mix-2c9e--\r\n"));
+    }
+
+    #[test]
+    fn pasted_images_go_inline_in_a_related_part() {
+        let img = (Attachment { name: "image1.png".into(), mime: "image/png".into(), cid: "img0@squadron".into(), ..Default::default() }, b"PNG".to_vec());
+        let to = [Addr { name: String::new(), email: "j@x".into() }];
+        let raw = raw(&Reply { from: "me@x", to: &to, cc: &[], subject: "Capture", in_reply_to: "", references: "", text: "Voici", html: "Voici<img src=\"cid:img0@squadron\">", files: &[], inline: &[img] });
+        let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap();
+        assert!(decoded.contains("multipart/related") && decoded.contains("multipart/alternative") && !decoded.contains("multipart/mixed"));
+        assert!(decoded.contains("Content-Disposition: inline; filename=\"image1.png\"\r\nContent-ID: <img0@squadron>"));
+        assert!(decoded.ends_with("--sq-rel-5d1b--\r\n"));
     }
 
     #[test]
