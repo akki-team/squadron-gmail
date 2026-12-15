@@ -726,13 +726,17 @@ function attach(name, list) {
     r.readAsDataURL(f)
   }))).then((got) => { FILES[name] = [...(FILES[name] || []), ...got]; render() }).catch((e) => note(e.message, true))
 }
+function image(name, url) {
+  if (document.activeElement !== ED[name]) ED[name].focus()
+  document.execCommand('insertImage', false, url)
+}
 function put(name, list) {
   const all = [...list]
   const imgs = all.filter((f) => f.type.startsWith('image/'))
   attach(name, all.filter((f) => !imgs.includes(f)))
   imgs.forEach((f) => {
     const r = new FileReader()
-    r.onload = () => { if (document.activeElement !== ED[name]) ED[name].focus(); document.execCommand('insertImage', false, r.result) }
+    r.onload = () => image(name, r.result)
     r.readAsDataURL(f)
   })
 }
@@ -749,7 +753,14 @@ function edPh(name, role, ph, init) {
     el.innerHTML = asHtml(init)
     el.onfocus = () => { LASTED = el }
     el.oninput = () => { if (el.innerHTML === '<br>') el.innerHTML = ''; if (role !== 'sig') saveDraft(name, el.innerHTML) }
-    el.onpaste = (e) => { e.preventDefault(); if (e.clipboardData.files.length) return put(name, e.clipboardData.files); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }
+    el.onpaste = (e) => {
+      e.preventDefault()
+      const d = e.clipboardData
+      if (d.files.length) return put(name, d.files)
+      const text = d.getData('text/plain')
+      if (text || typeof squadron.clipboard !== 'function') return document.execCommand('insertText', false, text)
+      squadron.clipboard().then((c) => c && image(name, `data:${c.mime};base64,${c.data}`)).catch(() => {})
+    }
     el.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (role === 'reply') sendReply(); if (role === 'new') sendNew() } }
     ED[name] = el
   }
