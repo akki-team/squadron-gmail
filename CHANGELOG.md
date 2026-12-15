@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0 · 2026-12-15
+
+- A screenshot pasted or an image dropped in the editor goes into the text where the cursor is, and is sent inside the mail instead of as an attachment
+
 ## 0.10.0 · 2026-12-14
 
 - The reply editor stays hidden until you click Reply; a thread with a draft opens with it, and × closes it without losing the draft
