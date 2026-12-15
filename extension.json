@@ -1,6 +1,6 @@
 {
   "id": "gmail",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "api": 1,
   "squadron": ">=0.91.0",
   "name": { "en": "Gmail", "fr": "Gmail" },

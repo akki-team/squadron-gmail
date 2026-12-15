@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.11.1 · 2026-12-15
+
+- Une capture d’écran collée avec Ctrl+V arrive enfin dans l’éditeur de Squadron sous Linux (nécessite Squadron 0.94.0)
+
 ## 0.11.0 · 2026-12-15
 
 - Une capture d’écran collée ou une image déposée dans l’éditeur s’insère dans le texte, à l’endroit du curseur, et part dans le corps du mail au lieu d’une pièce jointe
