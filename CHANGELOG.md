@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.2 · 2026-12-16
+
+- Recipient suggestions now show up while you type, even when the contacts are still loading
+- The full name of a suggested recipient shows instead of being cut after a few letters
+
 ## 0.11.1 · 2026-12-15
 
 - A screenshot pasted with Ctrl+V now reaches the editor in Squadron on Linux (needs Squadron 0.94.0)
