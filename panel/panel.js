@@ -825,6 +825,7 @@ function loadPeople() {
   ask('contacts', {}, 170000).then((d) => {
     const seen = new Set()
     PEOPLE = d.contacts.filter((c) => !seen.has(c.email) && seen.add(c.email))
+    if (S.ac) acInput(S.ac.f, acGet(S.ac.f))
   }).catch(() => { PEOPLE = null })
 }
 const fold = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

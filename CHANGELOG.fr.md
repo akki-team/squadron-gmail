@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.11.2 · 2026-12-16
+
+- Les suggestions de destinataires apparaissent pendant la frappe, même quand les contacts sont encore en cours de chargement
+
 ## 0.11.1 · 2026-12-15
 
 - Une capture d’écran collée avec Ctrl+V arrive enfin dans l’éditeur de Squadron sous Linux (nécessite Squadron 0.94.0)
