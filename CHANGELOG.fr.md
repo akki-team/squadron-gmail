@@ -3,6 +3,7 @@
 ## 0.11.2 · 2026-12-16
 
 - Les suggestions de destinataires apparaissent pendant la frappe, même quand les contacts sont encore en cours de chargement
+- Le nom complet d’un destinataire suggéré s’affiche au lieu d’être coupé après quelques lettres
 
 ## 0.11.1 · 2026-12-15
 

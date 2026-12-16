@@ -197,7 +197,7 @@ img.av { object-fit: cover; background: var(--surface-3); }
 .nform { flex: none; padding: 6px 20px; border-bottom: 1px solid var(--border); }
 .nf { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); }
 .nf:last-child { border-bottom: 0; }
-.nf span { flex: none; width: 48px; color: var(--text-dim); font-size: 12.5px; }
+.nf > span { flex: none; width: 48px; color: var(--text-dim); font-size: 12.5px; }
 .nf input { flex: 1; height: 34px; border: 0; background: transparent; box-shadow: none; padding: 0; outline: none; }
 .read > .compose.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 0; padding-top: 14px; }
 .compose.grow .cb { flex: 1; min-height: 0; }
