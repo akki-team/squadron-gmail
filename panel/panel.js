@@ -600,7 +600,7 @@ function bodyOf(m, url) {
   const shown = h && !h.empty
   if (shown && h.rich) PAPER.set(m.id, h)
   const imgs = shown && h.hidden ? `<div class="ximgs">${T.imagesHidden(h.hidden)} · <a href="${esc(url)}" target="_blank">${T.openGmail}</a></div>` : ''
-  const body = !shown ? `<div class="tx">${esc(m.text || m.quote)}</div>` : h.rich ? `<div class="paper" data-paper="${m.id}"></div>${imgs}` : `<div class="tx html">${h.html}</div>${imgs}`
+  const body = !shown ? `<div class="tx">${linkText(m.text || m.quote)}</div>` : h.rich ? `<div class="paper" data-paper="${m.id}"></div>${imgs}` : `<div class="tx html">${h.html}</div>${imgs}`
   return { body, rich: shown && h.rich }
 }
 
@@ -612,7 +612,7 @@ function fwdPreview(m, url) {
   const rows = [[T.from, full(m.from)], ['Date', esc(m.date_text)], [T.to, m.to.map(full).join(', ')]]
   if (m.cc.length) rows.push(['Cc', m.cc.map(full).join(', ')])
   const atts = m.attachments.map((a) => `<span class="chip">${IC.clip}${esc(a.name)} · ${size(a.size)}</span>`).join('')
-  return `${row}<div class="fwdp"><div class="fwm">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>${bodyOf(m, url).body}${m.text && m.quote ? `<div class="qtx">${esc(m.quote)}</div>` : ''}${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
+  return `${row}<div class="fwdp"><div class="fwm">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>${bodyOf(m, url).body}${m.text && m.quote ? `<div class="qtx">${linkText(m.quote)}</div>` : ''}${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
 }
 
 function threadView() {
@@ -645,7 +645,7 @@ function threadView() {
     }).join('')
     const q = S.quotes[m.id] && m.html_quote ? cleaned(m.id + ':q', m.html_quote, m.attachments) : null
     if (q && q.rich) PAPER.set(m.id + ':q', q)
-    const qbody = !q || q.empty ? `<div class="qtx">${esc(m.quote)}</div>` : q.rich ? `<div class="qtx"><div class="paper" data-paper="${m.id}:q"></div></div>` : `<div class="qtx html">${q.html}</div>`
+    const qbody = !q || q.empty ? `<div class="qtx">${linkText(m.quote)}</div>` : q.rich ? `<div class="qtx"><div class="paper" data-paper="${m.id}:q"></div></div>` : `<div class="qtx html">${q.html}</div>`
     const quote = m.quote ? `<button class="qb ${S.quotes[m.id] ? 'on' : ''}" data-q="${m.id}" title="${T.quoted}">•••</button>${S.quotes[m.id] ? qbody : ''}` : ''
     const { body, rich } = bodyOf(m, th.url)
     return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div><div class="bx ${rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
@@ -973,6 +973,7 @@ function cleaned(id, html, atts) {
     }
   }
   walk(doc.body)
+  linkNodes(doc.body)
   const out = { html: doc.body.innerHTML.trim(), hidden, empty: !doc.body.textContent.trim() && !hidden }
   if (/<table|<style|bgcolor|background/i.test(html)) Object.assign(out, rich(html, atts))
   CLEAN.set(id, out)
@@ -1013,6 +1014,7 @@ function rich(html, atts) {
     }
   })
   const body = doc.body
+  linkNodes(body)
   const wrap = `<div class="sq-body"${body.getAttribute('bgcolor') ? ` bgcolor="${esc(body.getAttribute('bgcolor'))}"` : ''}${body.getAttribute('style') ? ` style="${esc(SAFE_CSS(body.getAttribute('style')))}"` : ''}>${body.innerHTML}</div>`
   return { rich: true, css, page: wrap, hidden }
 }

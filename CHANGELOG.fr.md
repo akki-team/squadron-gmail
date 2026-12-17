@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.11.3 · 2026-12-17
+
+- Les adresses web écrites en texte brut dans un mail sont maintenant des liens cliquables
+
 ## 0.11.2 · 2026-12-16
 
 - Les suggestions de destinataires apparaissent pendant la frappe, même quand les contacts sont encore en cours de chargement

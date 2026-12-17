@@ -10,6 +10,7 @@ body { overflow-y: auto; }
 .td { flex: none; margin-left: auto; color: var(--text-dim); font-size: 12px; }
 .tto { margin: 1px 0 0 42px; color: var(--text-dim); font-size: 12.5px; }
 .tb { margin: 10px 0 0 42px; color: var(--text); font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tb a { color: var(--accent-link, var(--accent)); text-decoration: underline; text-underline-offset: 2px; }
 .tr .atts { margin: 12px 0 0 42px; }
 .tr .fa.img .fth { cursor: default; }
 .tsk .tw { flex-direction: column; gap: 7px; }
