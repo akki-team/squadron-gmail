@@ -361,7 +361,7 @@ ol.do > li::before { content: counter(d); position: absolute; left: 0; top: 0; w
 .tx.html > :last-child { margin-bottom: 0; }
 .html p { margin: 0 0 .7em; }
 .html h1, .html h2, .html h3, .html h4 { margin: .6em 0 .4em; font-size: 15px; color: var(--text-strong); }
-.html a { color: var(--accent-link, var(--accent)); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.html a, .tx a, .qtx a { color: var(--accent-link, var(--accent)); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .html ul, .html ol { margin: .3em 0 .7em; padding-left: 22px; }
 .html blockquote { margin: .5em 0; padding-left: 10px; border-left: 2px solid var(--border-focus); color: var(--text-muted); }
 .html table { border-collapse: collapse; max-width: 100%; margin: .3em 0; }

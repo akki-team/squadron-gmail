@@ -112,7 +112,7 @@ function threadView(th) {
     if (!S.open.has(m.id)) return `<div class="tr">${head}</div>`
     const to = m.to.some((a) => a.email.toLowerCase() === me) ? T.toMe : T.to(m.to.map(label).join(', '))
     const atts = attachments(th, m)
-    return `<div class="tr">${head}<div class="tto">${esc(m.from.email)} · ${esc(to)}</div><div class="tb">${esc(text)}</div>${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
+    return `<div class="tr">${head}<div class="tto">${esc(m.from.email)} · ${esc(to)}</div><div class="tb">${linkText(text)}</div>${atts ? `<div class="atts">${atts}</div>` : ''}</div>`
   }).join('')
 }
 
