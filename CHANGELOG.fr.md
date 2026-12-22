@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.11.4 · 2026-12-22
+
+- Les lettres accentuées ne s’affichent plus en caractères illisibles dans les mails dont l’encodage déclaré ne correspond pas au texte
+
 ## 0.11.3 · 2026-12-17
 
 - Les adresses web écrites en texte brut dans un mail sont maintenant des liens cliquables
