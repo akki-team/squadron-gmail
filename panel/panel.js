@@ -121,7 +121,8 @@ const T = fr
       noText: 'Le message est vide.',
       inv: {
         yes: 'Oui', maybe: 'Peut-être', no: 'Non', allDay: 'Toute la journée', series: 'Toute la série', guests: (n) => `${n} invités`,
-        done: { accepted: 'Vous participez.', tentative: 'Vous participez peut-être.', declined: 'Vous ne participez pas.' }, told: (who) => `Réponse envoyée à ${who}.`,
+        done: { accepted: 'Vous participez', tentative: 'Vous participez peut-être', declined: 'Vous ne participez pas' }, cheer: 'Vous participez\u202f!', told: (who) => `${who} a votre réponse`,
+        sending: 'Envoi de votre réponse', failed: 'Réponse non envoyée.', retry: 'Réessayer',
         scope: 'Autorisez Google Agenda pour répondre d’ici : reconnectez-vous à ce compte.', api: 'L’API Google Calendar est désactivée dans votre projet Google Cloud.', turnOn: 'Activer l’API', again: 'Vérifier à nouveau'
       },
       linkPh: 'Adresse du lien, puis Entrée',
@@ -246,7 +247,8 @@ const T = fr
       noText: 'The mail is empty.',
       inv: {
         yes: 'Yes', maybe: 'Maybe', no: 'No', allDay: 'All day', series: 'Whole series', guests: (n) => `${n} guests`,
-        done: { accepted: 'You are going.', tentative: 'You might go.', declined: 'You are not going.' }, told: (who) => `Answer sent to ${who}.`,
+        done: { accepted: 'You’re going', tentative: 'You might go', declined: 'You’re not going' }, cheer: 'You’re going!', told: (who) => `${who} has your answer`,
+        sending: 'Sending your answer', failed: 'Answer not sent.', retry: 'Try again',
         scope: 'Allow Google Calendar to answer from here: sign in to this account again.', api: 'The Google Calendar API is off in your Google Cloud project.', turnOn: 'Turn on the API', again: 'Check again'
       },
       linkPh: 'Link address, then Enter',
@@ -577,16 +579,62 @@ function respond(id, answer) {
   const v = INVITES.get(id)
   if (v.busy) return
   const th = S.thread
-  v.busy = true
-  v.sent = false
-  render()
+  Object.assign(v, { busy: answer, sent: false, failed: null })
+  paintInvite(id)
   ask('respond', { account: th.account, event: v.event.id, answer }, 60000)
     .then((d) => {
       INVITES.forEach((x) => { if (x.event?.id === v.event.id) x.event.answer = d.answer })
       v.sent = true
     })
-    .catch((e) => { if (S.thread === th) note(e.message, true) })
-    .finally(() => { v.busy = false; render() })
+    .catch((e) => { v.failed = { answer, why: e.message } })
+    .finally(() => {
+      v.busy = null
+      if (S.thread?.id !== th.id) return
+      S.thread.mails.forEach((m) => { if (INVITES.get(m.id)?.event?.id === v.event.id) paintInvite(m.id) })
+      if (v.sent) wave(id)
+    })
+}
+
+const inviteCard = (id) => document.querySelector(`[data-invite="${id}"]`)
+
+function paintInvite(id) {
+  const old = inviteCard(id)
+  if (!old) return
+  const focused = old.contains(document.activeElement) && document.activeElement.dataset.answer
+  const holder = document.createElement('template')
+  holder.innerHTML = inviteView(S.thread.mails.find((m) => m.id === id))
+  old.replaceWith(holder.content)
+  const card = inviteCard(id)
+  wireInvites(card)
+  if (focused) card.querySelector(`.iacts [data-answer="${focused}"]`)?.focus()
+}
+
+function wave(id) {
+  const card = inviteCard(id)
+  if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const { answer, organizer } = INVITES.get(id).event
+  const box = card.getBoundingClientRect()
+  if (box.width < 260) return
+  const from = card.querySelector('.iacts .on').getBoundingClientRect()
+  const x = from.left + from.width / 2 - box.left
+  const y = from.top + from.height / 2 - box.top
+  const size = 2 * Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))
+  const yes = answer === 'accepted'
+  const bits = yes ? Array.from({ length: 22 }, (_, i) => {
+    const turn = (i / 22) * Math.PI * 2
+    return `<i style="--dx:${Math.round(Math.cos(turn) * (150 + (i % 5) * 34))}px;--dy:${Math.round(Math.sin(turn) * (34 + (i % 3) * 14))}px;--r:${180 + i * 40}deg"></i>`
+  }).join('') : ''
+  const el = document.createElement('div')
+  el.className = `iwave ${ANSWERS.find(([a]) => a === answer)[1]}`
+  el.ariaHidden = 'true'
+  el.innerHTML = `<div class="tide" style="width:${size}px;height:${size}px;left:${x - size / 2}px;top:${y - size / 2}px"></div>${bits}<span class="imark">${CHECK}</span><span class="isay"><b>${yes ? T.inv.cheer : T.inv.done[answer]}</b>${esc(T.inv.told(organizer))}</span>`
+  el.onclick = (e) => { e.stopPropagation(); el.remove() }
+  el.onanimationend = (e) => { if (e.target === el) el.remove() }
+  card.append(el)
+}
+
+function wireInvites(root) {
+  root.querySelectorAll('[data-rsvp]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); respond(b.dataset.rsvp, b.dataset.answer) })
 }
 
 function inviteTime({ start, end }) {
@@ -604,15 +652,20 @@ function inviteTime({ start, end }) {
 function inviteView(m) {
   const v = INVITES.get(m.id)
   if (!v || !(v.event || v.blocked)) return ''
-  const box = (tile, title, about, acts) => `<div class="inv"><div class="ibar"><i></i><i></i><i></i><i></i></div><div class="iin">${tile}<div class="info"><b>${esc(title)}</b><small>${about}</small></div><div class="iacts">${acts}</div></div></div>`
+  const box = (tile, title, about, acts, foot = '') => `<div class="inv" data-invite="${m.id}"><div class="ibar"><i></i><i></i><i></i><i></i></div><div class="iin">${tile}<div class="info"><b>${esc(title)}</b><small>${about}</small></div><div class="iacts">${acts}</div></div>${foot}</div>`
   if (v.blocked === 'scope') return box('', v.title, T.inv.scope, `<button data-signin="${esc(S.thread.account)}">${T.signInAgain}</button>`)
   if (v.blocked) return box('', v.title, T.inv.api, `<a class="ibtn" href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank">${IC.ext}${T.inv.turnOn}</a><button data-recheck>${T.inv.again}</button>`)
   const e = v.event
   const [from, time] = inviteTime(e)
   const about = [time, e.recurring && T.inv.series, e.place, e.meeting, e.guests > 1 && T.inv.guests(e.guests)].filter(Boolean).map(esc).join(' · ')
   const tile = `<div class="itile"><small>${esc(from.toLocaleDateString(lang, { month: 'short' }))}</small><b>${from.getDate()}</b></div>`
-  const acts = ANSWERS.map(([a, k]) => `<button class="${k} ${e.answer === a ? 'on' : ''}" data-rsvp="${m.id}" data-answer="${a}" aria-pressed="${e.answer === a}" ${v.busy ? 'disabled' : ''}><i></i>${T.inv[k]}</button>`).join('')
-  return box(tile, e.title || m.subject, about, acts) + (v.sent ? `<span class="isent" role="status">${T.inv.done[e.answer]} ${esc(T.inv.told(e.organizer))}</span>` : '')
+  const chosen = v.busy || e.answer
+  const acts = ANSWERS.map(([a, k]) => `<button class="${k} ${chosen === a ? 'on' : ''}" data-rsvp="${m.id}" data-answer="${a}" aria-pressed="${chosen === a}" aria-disabled="${!!v.busy}"><i class="${v.busy === a ? 'ring' : ''}"></i>${T.inv[k]}</button>`).join('')
+  const strip = (tone, mark, title, text, more = '') => `<div class="istrip ${tone}"><span class="imark">${mark}</span><span class="isay" role="status"><b>${title}</b> ${esc(text)}</span>${more}</div>`
+  const foot = v.busy ? `<span class="ihear" role="status">${T.inv.sending}</span>`
+    : v.failed ? strip('ko', '!', T.inv.failed, v.failed.why, `<button data-rsvp="${m.id}" data-answer="${v.failed.answer}">${T.inv.retry}</button>`)
+    : v.sent ? strip(ANSWERS.find(([a]) => a === e.answer)[1], CHECK, `${T.inv.done[e.answer]}.`, `${T.inv.told(e.organizer)}.`) : ''
+  return box(tile, e.title || m.subject, about, acts, foot)
 }
 
 function loadPhotos(th) {
@@ -1671,7 +1724,7 @@ function wire(app) {
     b.disabled = true
     ask('file', { account: S.thread.account, message: b.dataset.file, id: b.dataset.fid, name: b.dataset.fname }).catch((x) => note(x.message, true)).finally(() => { b.disabled = false })
   })
-  app.querySelectorAll('[data-rsvp]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); respond(b.dataset.rsvp, b.dataset.answer) })
+  wireInvites(app)
   app.querySelectorAll('[data-recheck]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); loadInvites(S.thread) })
   app.querySelectorAll('[data-att]').forEach((b) => b.onclick = (e) => {
     e.stopPropagation()

@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.13.0 · 2026-12-22
+
+- Répondre à une invitation montre que la réponse est en cours d’envoi, puis une confirmation dans la carte, à la couleur de votre réponse
+- Une réponse qui n’a pas pu être envoyée indique pourquoi dans la carte, avec un bouton pour réessayer
+
 ## 0.12.0 · 2026-12-22
 
 - Répondez à une invitation depuis son mail : Oui, Peut-être ou Non met à jour Google Agenda sans ouvrir le navigateur
