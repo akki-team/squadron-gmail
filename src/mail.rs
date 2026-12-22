@@ -53,6 +53,7 @@ pub struct Mail {
     pub html: String,
     pub html_quote: String,
     pub attachments: Vec<Attachment>,
+    pub invite: Value,
     pub unread: bool,
 }
 
@@ -517,6 +518,13 @@ pub fn attachments(part: &Value, out: &mut Vec<Attachment>) {
     }
 }
 
+fn invite(part: &Value) -> Option<&Value> {
+    if text(&part["mimeType"]).eq_ignore_ascii_case("text/calendar") {
+        return Some(&part["body"]);
+    }
+    part["parts"].as_array()?.iter().find_map(invite)
+}
+
 pub fn date(message: &Value) -> i64 {
     text(&message["internalDate"]).parse().unwrap_or(0)
 }
@@ -552,6 +560,7 @@ pub fn mail(message: &Value) -> Mail {
         html: cut(&html, 400_000),
         html_quote: cut(&html_quote, 400_000),
         attachments: files,
+        invite: invite(&message["payload"]).cloned().unwrap_or_default(),
         unread: has_label(message, "UNREAD"),
     }
 }
@@ -939,7 +948,8 @@ mod tests {
                         { "mimeType": "text/plain", "filename": "", "headers": [{ "name": "Content-Type", "value": "text/plain; charset=\"UTF-8\"" }], "body": { "data": b64("Voilà le devis.\r\n\r\nOn Nov 27 Ada wrote:\r\n> ok") } },
                         { "mimeType": "text/html", "filename": "", "body": { "data": b64("<div dir=\"ltr\">Voil&agrave; le\r\ndevis.</div><div><br></div><div class=\"gmail_quote\">On Nov 27 Ada wrote:<br><blockquote>ok</blockquote></div>") } }
                     ]},
-                    { "mimeType": "application/pdf", "filename": "quote.pdf", "headers": [{ "name": "Content-ID", "value": "<quote@x>" }], "body": { "attachmentId": "a1", "size": 188416 } }
+                    { "mimeType": "application/pdf", "filename": "quote.pdf", "headers": [{ "name": "Content-ID", "value": "<quote@x>" }], "body": { "attachmentId": "a1", "size": 188416 } },
+                    { "mimeType": "text/calendar", "filename": "", "body": { "data": "QkVHSU4" } }
                 ]
             }
         });
@@ -958,6 +968,7 @@ mod tests {
                 cid: "quote@x".into()
             }]
         );
+        assert_eq!(m.invite["data"], "QkVHSU4");
         assert!(m.unread);
         assert_eq!(m.date, 1764580320000);
     }
@@ -1073,6 +1084,7 @@ mod tests {
             html: String::new(),
             html_quote: String::new(),
             attachments: vec![],
+            invite: Value::Null,
             unread: false,
         };
         let mut b = a.clone();

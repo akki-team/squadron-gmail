@@ -6,7 +6,7 @@ use squadron_extension_api::{Account, Request, Response, host};
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 
-pub const SCOPE: &str = "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/directory.readonly https://www.googleapis.com/auth/userinfo.profile";
+pub const SCOPE: &str = "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/directory.readonly https://www.googleapis.com/auth/userinfo.profile";
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
 

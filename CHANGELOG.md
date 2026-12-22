@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 · 2026-12-22
+
+- Answer a calendar invitation from its mail: Yes, Maybe or No updates Google Calendar without opening the browser
+- Accounts already added sign in again once to allow Google Calendar, with the Google Calendar API turned on in the Google Cloud project
+
 ## 0.11.4 · 2026-12-22
 
 - Accented letters no longer show as garbled characters in mails whose declared encoding does not match their text

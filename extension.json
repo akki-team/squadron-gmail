@@ -1,6 +1,6 @@
 {
   "id": "gmail",
-  "version": "0.11.4",
+  "version": "0.12.0",
   "api": 1,
   "squadron": ">=0.91.0",
   "name": { "en": "Gmail", "fr": "Gmail" },
@@ -12,7 +12,7 @@
   "logo": "logo.svg",
   "wasm": "target/wasm32-wasip2/release/gmail.wasm",
   "permissions": {
-    "network": ["accounts.google.com", "oauth2.googleapis.com", "gmail.googleapis.com", "people.googleapis.com", "lh3.googleusercontent.com"],
+    "network": ["accounts.google.com", "oauth2.googleapis.com", "gmail.googleapis.com", "people.googleapis.com", "lh3.googleusercontent.com", "www.googleapis.com"],
     "agents": ["read", "activity", "show"],
     "projects": ["read"]
   },

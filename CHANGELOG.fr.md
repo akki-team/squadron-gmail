@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.12.0 · 2026-12-22
+
+- Répondez à une invitation depuis son mail : Oui, Peut-être ou Non met à jour Google Agenda sans ouvrir le navigateur
+- Les comptes déjà ajoutés se reconnectent une fois pour autoriser Google Agenda, avec l’API Google Calendar activée dans le projet Google Cloud
+
 ## 0.11.4 · 2026-12-22
 
 - Les lettres accentuées ne s’affichent plus en caractères illisibles dans les mails dont l’encodage déclaré ne correspond pas au texte
