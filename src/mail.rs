@@ -183,6 +183,9 @@ fn header_of(part: &Value, name: &str) -> String {
 }
 
 pub fn bytes_to_text(bytes: &[u8], charset: &str) -> String {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_string();
+    }
     match charset {
         "iso-8859-1" | "latin1" | "windows-1252" | "cp1252" | "iso-8859-15" => {
             bytes.iter().map(|&b| b as char).collect()
@@ -996,6 +999,16 @@ mod tests {
             html_body("<html><body style=\"x\"><p>Hi</p></body></html>"),
             "<p>Hi</p>"
         );
+    }
+
+    #[test]
+    fn utf8_bodies_labelled_latin1_keep_accents() {
+        let part = json!({
+            "mimeType": "text/html",
+            "headers": [{ "name": "Content-Type", "value": "text/html; charset=\"iso-8859-1\"" }],
+            "body": { "data": b64("<p>Déjà traité, j’ai relancé</p>") }
+        });
+        assert_eq!(body_text(&part), "Déjà traité, j’ai relancé");
     }
 
     #[test]

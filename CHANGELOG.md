@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.4 · 2026-12-22
+
+- Accented letters no longer show as garbled characters in mails whose declared encoding does not match their text
+
 ## 0.11.3 · 2026-12-17
 
 - Web addresses written as plain text in a mail are now links you can click
