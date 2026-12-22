@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0 · 2026-12-22
+
+- Answering an invitation shows that the answer is on its way, then a confirmation in the card in the colour of your answer
+- An answer that could not be sent says why in the card, with a button to try again
+
 ## 0.12.0 · 2026-12-22
 
 - Answer a calendar invitation from its mail: Yes, Maybe or No updates Google Calendar without opening the browser
