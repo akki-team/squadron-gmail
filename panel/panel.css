@@ -442,3 +442,28 @@ ol.do > li::before { content: counter(d); position: absolute; left: 0; top: 0; w
 .menu .blk.open > button .ch { transform: rotate(90deg); }
 .menu .blk .rows { padding: 0 4px 4px; }
 .menu .blk > button:focus-visible { box-shadow: inset 0 0 0 1px var(--border-focus); }
+
+.inv { flex: none; margin-bottom: 4px; border-radius: 8px; overflow: hidden; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); cursor: default; }
+.ibar { height: 4px; display: grid; grid-template-columns: repeat(4, 1fr); }
+.ibar i:nth-child(1) { background: #4285f4; }
+.ibar i:nth-child(2) { background: #ea4335; }
+.ibar i:nth-child(3) { background: #fbbc04; }
+.ibar i:nth-child(4) { background: #34a853; }
+.iin { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 12px 14px; }
+.itile { flex: none; padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, #4285f4 18%, transparent); text-align: center; line-height: 1.3; }
+.itile small { display: block; color: color-mix(in srgb, #4285f4 70%, var(--text-strong)); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.itile b { display: block; color: var(--text-strong); font-size: 20px; }
+.inv .info { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.inv .info b { display: block; color: var(--text-strong); font-weight: 600; }
+.inv .info small { color: var(--text-muted); font-size: 12px; }
+.iacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.iacts button, .iacts .ibtn { --tone: var(--border-focus); display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 4px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: 500 13px var(--sans); text-decoration: none; }
+.iacts [data-rsvp] { background: transparent; }
+.iacts button:hover, .iacts .ibtn:hover { box-shadow: inset 0 0 0 1px var(--border-focus); background: var(--border-focus); }
+.iacts [data-rsvp]:not(.on):hover { background: var(--surface-3); }
+.iacts button i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+.iacts .yes { --tone: #34a853; }
+.iacts .maybe { --tone: #fbbc04; }
+.iacts .no { --tone: #ea4335; }
+.iacts button.on { background: color-mix(in srgb, var(--tone) 22%, transparent); box-shadow: inset 0 0 0 1px var(--tone); color: var(--text-strong); }
+.isent { margin-bottom: 4px; color: var(--text-muted); font-size: 12px; }

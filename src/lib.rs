@@ -1,3 +1,4 @@
+mod calendar;
 mod google;
 mod mail;
 
@@ -1128,6 +1129,8 @@ fn panel(from: &str, m: Value) {
             json!({})
         }),
         "attachment" => google::get(&mail::text(&m["account"]), &format!("/messages/{}/attachments/{}", mail::text(&m["message"]), mail::text(&m["id"]))).map(|b| json!({ "data": b["data"] })),
+        "invite" => calendar::look(&mail::text(&m["account"]), &mail::text(&m["message"]), &m["part"]),
+        "respond" => calendar::respond(&mail::text(&m["account"]), &mail::text(&m["event"]), &mail::text(&m["answer"])),
         "file" => open_attachment(&m).map(|_| json!({})),
         "unread" => google::call(&mail::text(&m["account"]), "POST", &format!("/messages/{}/modify", mail::text(&m["message"])), Some(json!({ "addLabelIds": ["UNREAD"] }))).map(|_| {
             counts();

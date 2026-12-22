@@ -119,6 +119,11 @@ const T = fr
       noTo: 'Ajoutez au moins un destinataire.',
       badAddr: (s) => `Adresse invalide : ${s}`,
       noText: 'Le message est vide.',
+      inv: {
+        yes: 'Oui', maybe: 'Peut-être', no: 'Non', allDay: 'Toute la journée', series: 'Toute la série', guests: (n) => `${n} invités`,
+        done: { accepted: 'Vous participez.', tentative: 'Vous participez peut-être.', declined: 'Vous ne participez pas.' }, told: (who) => `Réponse envoyée à ${who}.`,
+        scope: 'Autorisez Google Agenda pour répondre d’ici : reconnectez-vous à ce compte.', api: 'L’API Google Calendar est désactivée dans votre projet Google Cloud.', turnOn: 'Activer l’API', again: 'Vérifier à nouveau'
+      },
       linkPh: 'Adresse du lien, puis Entrée',
       fmt: { bold: 'Gras', italic: 'Italique', underline: 'Souligné', insertUnorderedList: 'Liste à puces', insertOrderedList: 'Liste numérotée', createLink: 'Lien', removeFormat: 'Effacer la mise en forme' }
     }
@@ -239,6 +244,11 @@ const T = fr
       noTo: 'Add at least one recipient.',
       badAddr: (s) => `Invalid address: ${s}`,
       noText: 'The mail is empty.',
+      inv: {
+        yes: 'Yes', maybe: 'Maybe', no: 'No', allDay: 'All day', series: 'Whole series', guests: (n) => `${n} guests`,
+        done: { accepted: 'You are going.', tentative: 'You might go.', declined: 'You are not going.' }, told: (who) => `Answer sent to ${who}.`,
+        scope: 'Allow Google Calendar to answer from here: sign in to this account again.', api: 'The Google Calendar API is off in your Google Cloud project.', turnOn: 'Turn on the API', again: 'Check again'
+      },
       linkPh: 'Link address, then Enter',
       fmt: { bold: 'Bold', italic: 'Italic', underline: 'Underline', insertUnorderedList: 'Bulleted list', insertOrderedList: 'Numbered list', createLink: 'Link', removeFormat: 'Clear formatting' }
     }
@@ -380,7 +390,10 @@ squadron.on((msg) => {
     if (S.acc !== msg.account && live().some((a) => a.id === msg.account)) { S.acc = msg.account; loadList() }
     open({ account: msg.account, id: msg.thread })
   }
-  if (msg.type === 'changed') refresh(true)
+  if (msg.type === 'changed') {
+    refresh(true)
+    if (S.thread?.mails.some((m) => INVITES.get(m.id)?.blocked)) loadInvites(S.thread)
+  }
   if (msg.type === 'rows' && msg.rid === S.listRid && S.loading) {
     S.newRows = new Map(msg.rows.map((t, i) => [key(t), i]))
     S.threads = S.threads.concat(msg.rows)
@@ -514,6 +527,7 @@ function open(t) {
     if (first) {
       S.target = d.mails.length ? d.mails[d.mails.length - 1].id : null
       loadThumbs()
+      loadInvites(d)
       loadPhotos(d)
       if (d.linked.length && !S.agents.length) loadAgents()
     }
@@ -529,6 +543,7 @@ function open(t) {
   drop('peek:' + k)
   drop('thumb')
   drop('photos')
+  drop('invite')
   if (hit) show(hit, true)
   else {
     render()
@@ -544,6 +559,60 @@ function open(t) {
       show(d, !same)
     })
     .catch((e) => { S.opening = false; if (!shown()) note(e.message, true) })
+}
+
+const INVITES = new Map()
+const ANSWERS = [['accepted', 'yes'], ['tentative', 'maybe'], ['declined', 'no']]
+const RST = { 1: 'accepted', 2: 'declined', 3: 'tentative' }
+
+function loadInvites(th) {
+  th.mails.filter((m) => m.invite).forEach((m) => {
+    later(() => ask('invite', { account: th.account, message: m.id, part: m.invite }, 30000), 'invite', true)
+      .then((d) => { INVITES.set(m.id, d); if (S.thread && S.thread.id === th.id) render() })
+      .catch(() => {})
+  })
+}
+
+function respond(id, answer) {
+  const v = INVITES.get(id)
+  if (v.busy) return
+  const th = S.thread
+  v.busy = true
+  v.sent = false
+  render()
+  ask('respond', { account: th.account, event: v.event.id, answer }, 60000)
+    .then((d) => {
+      INVITES.forEach((x) => { if (x.event?.id === v.event.id) x.event.answer = d.answer })
+      v.sent = true
+    })
+    .catch((e) => { if (S.thread === th) note(e.message, true) })
+    .finally(() => { v.busy = false; render() })
+}
+
+function inviteTime({ start, end }) {
+  const day = (d) => d.toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+  const hour = (d) => d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  if (start.date) {
+    const a = new Date(`${start.date}T00:00`), z = new Date(`${end.date}T00:00`)
+    z.setDate(z.getDate() - 1)
+    return [a, `${day(a)}${z > a ? ` – ${day(z)}` : ''} · ${T.inv.allDay}`]
+  }
+  const a = new Date(start.dateTime), z = new Date(end.dateTime)
+  return [a, sameDay(a, z) ? `${day(a)} · ${hour(a)} – ${hour(z)}` : `${day(a)}, ${hour(a)} – ${day(z)}, ${hour(z)}`]
+}
+
+function inviteView(m) {
+  const v = INVITES.get(m.id)
+  if (!v || !(v.event || v.blocked)) return ''
+  const box = (tile, title, about, acts) => `<div class="inv"><div class="ibar"><i></i><i></i><i></i><i></i></div><div class="iin">${tile}<div class="info"><b>${esc(title)}</b><small>${about}</small></div><div class="iacts">${acts}</div></div></div>`
+  if (v.blocked === 'scope') return box('', v.title, T.inv.scope, `<button data-signin="${esc(S.thread.account)}">${T.signInAgain}</button>`)
+  if (v.blocked) return box('', v.title, T.inv.api, `<a class="ibtn" href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank">${IC.ext}${T.inv.turnOn}</a><button data-recheck>${T.inv.again}</button>`)
+  const e = v.event
+  const [from, time] = inviteTime(e)
+  const about = [time, e.recurring && T.inv.series, e.place, e.meeting, e.guests > 1 && T.inv.guests(e.guests)].filter(Boolean).map(esc).join(' · ')
+  const tile = `<div class="itile"><small>${esc(from.toLocaleDateString(lang, { month: 'short' }))}</small><b>${from.getDate()}</b></div>`
+  const acts = ANSWERS.map(([a, k]) => `<button class="${k} ${e.answer === a ? 'on' : ''}" data-rsvp="${m.id}" data-answer="${a}" aria-pressed="${e.answer === a}" ${v.busy ? 'disabled' : ''}><i></i>${T.inv[k]}</button>`).join('')
+  return box(tile, e.title || m.subject, about, acts) + (v.sent ? `<span class="isent" role="status">${T.inv.done[e.answer]} ${esc(T.inv.told(e.organizer))}</span>` : '')
 }
 
 function loadPhotos(th) {
@@ -648,7 +717,7 @@ function threadView() {
     const qbody = !q || q.empty ? `<div class="qtx">${linkText(m.quote)}</div>` : q.rich ? `<div class="qtx"><div class="paper" data-paper="${m.id}:q"></div></div>` : `<div class="qtx html">${q.html}</div>`
     const quote = m.quote ? `<button class="qb ${S.quotes[m.id] ? 'on' : ''}" data-q="${m.id}" title="${T.quoted}">•••</button>${S.quotes[m.id] ? qbody : ''}` : ''
     const { body, rich } = bodyOf(m, th.url)
-    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div><div class="bx ${rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
+    return `<div class="m ${mine ? 'me' : ''} ${S.target === m.id ? 'sel' : ''}" data-id="${m.id}">${av(m.from)}<div class="mc"><div class="mh"><b>${mine ? T.you : esc(label(m.from))}</b><span class="tm">${when(m.date, true)}</span>${bits.length ? `<span class="meta">${bits.join(' · ')}</span>` : ''}<button class="mfwd" data-fwd="${m.id}" title="${T.forward}" aria-label="${T.forward}">${IC.fwd}</button></div>${inviteView(m)}<div class="bx ${rich ? 'rich' : ''}">${body}${atts ? `<div class="atts">${atts}</div>` : ''}${m.text ? quote : ''}</div></div></div>`
   }
   const groups = bands(th.mails)
   const bandLabel = (b) => {
@@ -1103,6 +1172,9 @@ function mountPapers(app) {
       const a = e.composedPath().find((n) => n.tagName === 'A' && n.getAttribute && n.getAttribute('href'))
       if (!a) return
       e.preventDefault()
+      const link = new URL(a.href)
+      const answer = link.hostname === 'calendar.google.com' && link.searchParams.get('action') === 'RESPOND' && RST[link.searchParams.get('rst')]
+      if (answer && INVITES.get(el.dataset.paper)?.event) return respond(el.dataset.paper, answer)
       if (a.protocol === 'https:') parent.postMessage({ squadron: 'open', url: a.href }, '*')
     })
   })
@@ -1599,6 +1671,8 @@ function wire(app) {
     b.disabled = true
     ask('file', { account: S.thread.account, message: b.dataset.file, id: b.dataset.fid, name: b.dataset.fname }).catch((x) => note(x.message, true)).finally(() => { b.disabled = false })
   })
+  app.querySelectorAll('[data-rsvp]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); respond(b.dataset.rsvp, b.dataset.answer) })
+  app.querySelectorAll('[data-recheck]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); loadInvites(S.thread) })
   app.querySelectorAll('[data-att]').forEach((b) => b.onclick = (e) => {
     e.stopPropagation()
     const list = images()
@@ -1860,7 +1934,7 @@ document.addEventListener('keydown', (e) => {
 })
 document.addEventListener('contextmenu', (e) => { if (S.ctx) { e.preventDefault(); S.ctx = null; render() } })
 
-const SCOPES = ['https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/directory.readonly', 'https://www.googleapis.com/auth/userinfo.profile']
+const SCOPES = ['https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/directory.readonly', 'https://www.googleapis.com/auth/userinfo.profile']
 const L = (en, frText) => (fr ? frText : en)
 const txt = (v) => (v && typeof v === 'object' ? v[lang] || v.en || '' : v || '')
 const G = { start: null, kind: 'work', step: 0, done: new Set(), checks: null, checking: false }
@@ -1878,10 +1952,11 @@ function steps() {
           : L(`${b('Location')}: leave ${b('No organization')}.`, `${b('Location')} : laissez ${b('No organization')}.`),
         L(`Click ${b('Create')}, then in the bell, ${b('Select project')}.`, `Cliquez ${b('Create')}, puis dans la cloche, ${b('Select project')}.`)],
       tip: L('Check the project name at the top left of Google Cloud before each step: Squadron Gmail.', 'Vérifiez le nom du projet en haut à gauche de Google Cloud avant chaque étape : Squadron Gmail.') },
-    { t: L('Turn on the Gmail and People APIs', 'Activer les API Gmail et People'), s: '30 s', why: L('Without it, Google answers “Gmail API has not been used in this project”.', 'Sans elle, Google répond « Gmail API has not been used in this project ».'),
+    { t: L('Turn on the Gmail, People and Calendar APIs', 'Activer les API Gmail, People et Calendar'), s: '30 s', why: L('Without it, Google answers “Gmail API has not been used in this project”.', 'Sans elle, Google répond « Gmail API has not been used in this project ».'),
       url: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com',
       do: [L(`Click ${b('Enable')}. The page then shows ${b('API Enabled')}.`, `Cliquez ${b('Enable')}. La page affiche alors ${b('API Enabled')}.`),
-        L(`Same for the <a href="https://console.cloud.google.com/apis/library/people.googleapis.com" target="_blank">People API</a>: it shows the profile photos of your colleagues.`, `Pareil pour l'<a href="https://console.cloud.google.com/apis/library/people.googleapis.com" target="_blank">API People</a> : elle affiche les photos de profil de vos collègues.`)] },
+        L(`Same for the <a href="https://console.cloud.google.com/apis/library/people.googleapis.com" target="_blank">People API</a>: it shows the profile photos of your colleagues.`, `Pareil pour l'<a href="https://console.cloud.google.com/apis/library/people.googleapis.com" target="_blank">API People</a> : elle affiche les photos de profil de vos collègues.`),
+        L(`And for the <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank">Google Calendar API</a>: it answers invitations from the mail.`, `Et pour l'<a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank">API Google Calendar</a> : elle répond aux invitations depuis le mail.`)] },
     { t: L('Describe the app to Google', "Décrire l'app à Google"), s: '2 min', why: L('The screen Google shows when you sign in.', 'L’écran que Google montre à la connexion.'),
       url: 'https://console.cloud.google.com/auth/overview',
       do: [L(`Click ${b('Get started')}.`, `Cliquez ${b('Get started')}.`), `${b('App name')}${colon}${gval('Squadron Gmail')}`,
@@ -1893,7 +1968,7 @@ function steps() {
     ...(work ? [] : [{ t: L('Publish the app', "Publier l'app"), s: '30 s', why: L('In “Testing”, Google signs you out every 7 days.', 'En « Testing », Google vous déconnecte tous les 7 jours.'),
       url: 'https://console.cloud.google.com/auth/audience',
       do: [L(`Click ${b('Publish app')}, then ${b('Confirm')}.`, `Cliquez ${b('Publish app')}, puis ${b('Confirm')}.`), L(`The page shows ${b('In production')}: done.`, `La page affiche ${b('In production')} : c'est fait.`)] }]),
-    { t: L('Allow access to Gmail', "Autoriser l'accès à Gmail"), s: '1 min', why: L('The one permission the extension asks: read, send, mark read and archive.', "La seule permission que demande l'extension : lire, envoyer, marquer lu et archiver."),
+    { t: L('Allow access to Gmail and Calendar', "Autoriser l'accès à Gmail et à Calendar"), s: '1 min', why: L('What the extension asks: read, send, mark read, archive, show profile photos and answer invitations.', "Ce que demande l'extension : lire, envoyer, marquer lu, archiver, afficher les photos de profil et répondre aux invitations."),
       url: 'https://console.cloud.google.com/auth/scopes',
       do: [L(`Click ${b('Add or remove scopes')}.`, `Cliquez ${b('Add or remove scopes')}.`), L(`At the bottom, in ${b('Manually add scopes')}, paste ${gval(SCOPES.join(','))}`, `En bas, dans ${b('Manually add scopes')}, collez ${gval(SCOPES.join(','))}`),
         L(`Click ${b('Add to table')}, then ${b('Update')}.`, `Cliquez ${b('Add to table')}, puis ${b('Update')}.`), L(`Back on the page, click ${b('Save')}.`, `De retour sur la page, cliquez ${b('Save')}.`)] },
